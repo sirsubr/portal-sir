@@ -330,6 +330,7 @@ textarea{width:100%;min-height:70px;resize:vertical}
 @media (max-width:760px){.enc-item{grid-template-columns:1fr}.enc-acoes{justify-content:flex-start}}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .chat-fab{position:fixed;right:20px;bottom:20px;z-index:15;display:inline-flex;align-items:center;gap:8px;border:0;border-radius:999px;padding:12px 18px;background:var(--ink);color:var(--surface);font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+[hidden]{display:none!important}
 .chat-fab[hidden]{display:none}
 .chat-panel{position:fixed;right:20px;bottom:20px;z-index:16;width:400px;max-width:calc(100vw - 32px);height:min(600px,calc(100% - 40px));background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.25);display:flex;flex-direction:column;overflow:hidden}
 .chat-panel[hidden]{display:none}
@@ -1523,6 +1524,8 @@ const CONFIG = {
   producao: true,
   // Quem atende dúvidas e pedidos de acesso (aparece na tela de entrada e no manual)
   suporte: {nome:'Fabiana · Administração do portal', email:'sirsubr@gmail.com'},
+  /* Canal oficial do Encarregado pelo tratamento de dados da SES-MG (lista do estado em mg.gov.br/lgpd). Sem nome: só o e-mail institucional. */
+  dpo: {nome:'', email:'encarregadodedados@saude.mg.gov.br'},
   // Volta ao Planner: 'manual' = a SIR copia a resposta e cola no card (sem e-mail); 'robo' = o robô manda pelo Power Automate
   plannerSaida: 'manual'
 };
@@ -6397,7 +6400,7 @@ function viewPrivacidade(){
   return `<div class="head"><div><div class="eyebrow">LGPD · Lei 13.709/2018</div><h1>Privacidade e proteção de dados</h1>
     <p>Como o Portal ${esc(raiz)} trata dados pessoais. Texto-base para validação pelo Encarregado de Dados da SES-MG.</p></div></div>
   <div class="panel priv-doc">
-  ${sec('Quem é o responsável', `<p><b>Controlador:</b> Secretaria de Estado de Saúde de Minas Gerais (SES-MG), por meio da ${esc(raiz)}.</p><p><b>Encarregado de Dados (DPO):</b> canal oficial da SES-MG <span class="pill warn">a preencher</span></p>`)}
+  ${sec('Quem é o responsável', `<p><b>Controlador:</b> Secretaria de Estado de Saúde de Minas Gerais (SES-MG), por meio da ${esc(raiz)}.</p><p><b>Encarregado de Dados (DPO):</b> ${CONFIG.dpo&&CONFIG.dpo.email?`${CONFIG.dpo.nome?esc(CONFIG.dpo.nome)+' · ':'canal oficial da SES-MG, '}<a href="mailto:${esc(CONFIG.dpo.email)}">${esc(CONFIG.dpo.email)}</a>`:'canal oficial da SES-MG <span class="pill warn">a preencher</span>'}</p>`)}
   ${sec('Para que o portal usa dados pessoais', `<p>Somente para organizar o trabalho da diretoria: acompanhar entregas, registrar quem fez cada atualização, guardar o passo a passo das atividades e saber quem procurar em cada assunto.</p><p><b>Base legal:</b> execução de políticas públicas e cumprimento das atribuições legais do órgão (LGPD, art. 7º, III, e art. 23).</p>`)}
   ${sec('Quais dados', `<ul><li>Nome de quem registra, comenta ou explica uma atividade.</li><li>Nome, área, e-mail e telefone <b>institucionais</b> dos contatos.</li><li>Foto de perfil, opcional, para a equipe reconhecer quem é quem. A pessoa pode pedir para tirar a qualquer momento.</li><li>Registro de uso da IA: data, perfil e função usada, <b>sem o conteúdo</b> das perguntas.</li><li>Contatos da SUBR, das planilhas oficiais: nome, cargo, setor, ramal, telefones, e-mails, unidade no SEI, MASP e aniversário (só dia e mês, sem o ano). Só quem tem login vê; a finalidade é o contato de trabalho.</li></ul>
     <p><b>O portal não aceita</b> CPF, Cartão SUS ou dados de saúde de pessoas (dados sensíveis, art. 11). Ao salvar, o portal confere e bloqueia CPF e Cartão SUS.</p>`)}
@@ -6610,7 +6613,7 @@ let TEMA = null; try{ TEMA = localStorage.getItem(CONFIG.chave.replace(/-v\d+$/,
 const SINO = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>';
 const minhasNotif = ()=>DB.notificacoes.filter(n=>n.usuario_id===EU().id).sort((a,b)=>b.data_hora.localeCompare(a.data_hora));
 function renderTopo(){
-  const qw = $('#quem-wrap'), dm = $('.demo'); if(qw) qw.hidden = NUVEM.on; if(dm) dm.hidden = NUVEM.on;
+  const qw = $('#quem-wrap'), dm = $('.demo'), real = NUVEM.on || !!CONFIG.producao; if(qw) qw.hidden = real; if(dm) dm.hidden = real;
   const sel = $('#quem');
   if(sel){
     const adms = DB.usuarios.filter(u=>ativoU(u) && u.papel==='admin');
@@ -7234,7 +7237,7 @@ document.addEventListener('change', (ev)=>{
   if(a==='relescopo'){ UI.relEscopo=ev.target.value; render(); }
   if(a==='relmodo'){ UI.relModo=ev.target.value; render(); }
   if(a==='r-uni'){ const u=ev.target.value; $('#r-pasta').innerHTML = optsPastas(u,'',true); $('#r-pessoa').innerHTML = optsPessoas(u, sugerirPessoa(u,'').id); }
-  if(a==='quem'){ UI.usuarioId=ev.target.value; try{ localStorage.setItem(CONFIG.chave+'-usuario', UI.usuarioId); }catch(e){} UI.pasta=null; UI.tab='geral'; fechar(); CHAT.msgs=[]; renderChat();
+  if(a==='quem'){ if(NUVEM.on || CONFIG.producao) return; UI.usuarioId=ev.target.value; try{ localStorage.setItem(CONFIG.chave+'-usuario', UI.usuarioId); }catch(e){} UI.pasta=null; UI.tab='geral'; fechar(); CHAT.msgs=[]; renderChat();
     const r=rota(); if(r.view==='unidade' && !podeVer(r.id)) location.hash=raizVisivel(); render(); toast(`Entrou como ${EU().nome} (${PAPEL[EU().papel]})`); }
   if(a==='foto-arq'){ const arq=ev.target.files[0], uid=ev.target.dataset.v; if(!arq||!podeTrocarFoto(uid)) return; if(!/^image\//.test(arq.type)){ toast('Escolha um arquivo de imagem.'); return; }
     const rs=rascunhoPerfil(); reduzirFoto(arq).then(url=>{ const u=DB.usuarios.find(x=>x.id===uid); u.foto=url; salvar(); render(); modalPerfil(uid, rs); toast('Foto atualizada'); }).catch(err=>toast(err.message)); }
