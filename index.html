@@ -1508,7 +1508,7 @@ const CONFIG = {
   falaGabinete: ['Luiz'],
   org: 'SES-MG',
   // URL /exec do Apps Script drive-anexos.gs. Vazia no protótipo: os anexos ficam no navegador.
-  driveUrl: '',
+  driveUrl: 'https://script.google.com/macros/s/AKfycbz9VNwWFI3BFRvErurk2Qvsyd6TmUjJxozHLgVG2o7zyh_k9EEQlaW6okv4kHF5SHHH/exec',
   chave: 'portal-dmps-v14',
   // Firebase do portal (Console do Firebase > Configurações do projeto > Seus apps > Web).
   // Vazio = protótipo, com os dados só neste navegador.
@@ -5751,7 +5751,7 @@ function acoesContato(c){
 }
 const fones = (c)=>[c.ramal?`<span class="ag-fone ramal" title="Ramal">Ramal ${esc(c.ramal)}</span>`:'', c.voip?`<span class="ag-fone" title="VOIP">VOIP ${esc(c.voip)}</span>`:'',
   c.telefone?`<a class="ag-fone" href="tel:${esc(String(c.telefone).split('/')[0].replace(/\D/g,''))}" title="Telefone">${esc(c.telefone)}</a>`:'', c.celular?`<a class="ag-fone cel" href="tel:${esc(c.celular.replace(/\D/g,''))}" title="Celular">Cel. ${esc(c.celular)}</a>`:''].join('') + extrasAg(c);
-const extrasAg = (c)=>[c.masp?`<span class="ag-fone ag-x" title="MASP">MASP ${esc(c.masp)}</span>`:'', c.aniversario?`<span class="ag-fone ag-x${c.aniversario.slice(3)===String(new Date().getMonth()+1).padStart(2,'0')?' ag-niver':''}" title="Aniversário">Aniversário ${esc(c.aniversario)}</span>`:'', c.sei?`<span class="ag-fone ag-x" title="Unidade no SEI: ${esc(c.sei)}">SEI ${esc(String(c.sei).split(/\s+-\s+/)[0])}</span>`:''].join('');
+const extrasAg = (c)=>[c.masp?`<span class="ag-fone ag-x" title="MASP">MASP ${esc(c.masp)}</span>`:'', c.aniversario?`<span class="ag-fone ag-x${c.aniversario===(()=>{const d=new Date();return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')})()?' ag-niver':''}" title="Aniversário">Aniversário ${esc(c.aniversario)}</span>`:'', c.sei?`<span class="ag-fone ag-x" title="Unidade no SEI: ${esc(c.sei)}">SEI ${esc(String(c.sei).split(/\s+-\s+/)[0])}</span>`:''].join('');
 const selo = (s)=>`<span class="ag-selo" style="--sc:${(SIGLAS_URS[s]||{}).cor||'#5d6a70'}" title="${esc((SIGLAS_URS[s]||{}).nome||s)}">${s==='DIR'?'Dirigente':esc(s)}</span>`;
 const editAg = (c)=>ehAdmin()?`<button class="nc-mini" data-act="ag-editar" data-v="${c.id}">Editar</button>`:'';
 const linhaRegional = (c)=>`<div class="ag-linha">${selo(c.sigla)}<div class="ag-linha-t"><b>${esc(c.nome)}</b><div class="ag-fones">${fones(c)}</div>${acoesContato(c)}</div>${editAg(c)}</div>`;
