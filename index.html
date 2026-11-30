@@ -1523,7 +1523,7 @@ const CONFIG = {
   firebaseEmulador: false,
   producao: true,
   // Quem atende dúvidas e pedidos de acesso (aparece na tela de entrada e no manual)
-  suporte: {nome:'Fabiana · Administração do portal', email:'sirsubr@gmail.com'},
+  suporte: {nome:'Fabiana · Administração do portal', email:'sirsubr@gmail.com', teams:'fabiana.santos@saude.mg.gov.br'},  /* teams: e-mail institucional para o chat do Teams (vazio = sem o botão) */
   /* Canal oficial do Encarregado pelo tratamento de dados da SES-MG (lista do estado em mg.gov.br/lgpd). Sem nome: só o e-mail institucional. */
   dpo: {nome:'', email:'encarregadodedados@saude.mg.gov.br'},
   // Volta ao Planner: 'manual' = a SIR copia a resposta e cola no card (sem e-mail); 'robo' = o robô manda pelo Power Automate
@@ -1733,7 +1733,7 @@ function telaLogin(modo, msg, extra){
         <div class="doc-item"><div><h3>Como usar</h3></div><div class="doc-corpo"><p>O <button class="lg-link" data-act="lg-manual">manual</button> explica como começar. Depois de entrar, há um manual completo para o seu perfil.</p></div><div></div></div>
       </div>
       <h3 class="lg-sub">Falar com o suporte</h3>
-      <div class="lg-acoes">${sup.email?`<a class="btn primary" href="mailto:${esc(sup.email)}?subject=${encodeURIComponent('Portal SIR · suporte')}">Escrever e-mail</a><a class="btn" href="https://teams.microsoft.com/l/chat/0/0?users=${encodeURIComponent(sup.email)}" target="_blank" rel="noopener">Chamar no Teams</a>`:'<p class="note">O contato do suporte ainda não foi configurado (CONFIG.suporte).</p>'}</div>
+      <div class="lg-acoes">${sup.email?`<a class="btn primary" href="mailto:${esc(sup.email)}?subject=${encodeURIComponent('Portal SIR · suporte')}">Escrever e-mail</a>${sup.teams?`<a class="btn" href="https://teams.microsoft.com/l/chat/0/0?users=${encodeURIComponent(sup.teams)}" target="_blank" rel="noopener">Chamar no Teams</a>`:''}`:'<p class="note">O contato do suporte ainda não foi configurado (CONFIG.suporte).</p>'}</div>
       ${sup.nome?`<p class="note">Suporte: ${esc(sup.nome)}${sup.email?' · '+esc(sup.email):''}</p>`:''}
       <button type="button" class="lg-link" data-act="lg-modo" data-v="${NUVEM.on&&NUVEM.uid?'voltar-espera':'entrar'}">← Voltar</button></div>`;
   else if(modo==='manual') corpo = `<div class="lg-form lg-manual">${manualPublico()}<button type="button" class="lg-link" data-act="lg-modo" data-v="entrar">← Voltar</button></div>`;
