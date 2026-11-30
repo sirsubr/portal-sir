@@ -544,9 +544,30 @@ select:focus,input:focus,textarea:focus{outline:none;border-color:var(--accent);
 .org-topo{align-self:center;display:flex;flex-direction:column;align-items:stretch;gap:6px;width:min(100%,420px);padding:14px;border:1px solid var(--line);border-radius:var(--radius);background:var(--bg);box-shadow:var(--shadow)}
 .org-topo .org-rotulo{text-align:center;margin-top:0}
 .org-liga{align-self:center;width:2px;height:22px;background:var(--line)}
-.org-coords{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:14px;padding-top:14px;border-top:2px solid var(--line)}
-.org-coords>.org-dir-h{grid-column:1/-1;text-align:center;margin:8px 0 0}
-.org-coords>.org-topo{grid-column:1/-1;justify-self:center;width:min(100%,420px)}
+.org-coords{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:14px}
+.org-coords>.org-coord{flex:0 1 300px}
+.org-dirs{display:flex;flex-wrap:wrap;justify-content:center;align-items:stretch;gap:16px}
+.org-dir{flex:0 1 380px;display:flex;flex-direction:column;gap:4px;padding:14px;border:1px solid var(--line);border-top:4px solid var(--cor);border-radius:var(--radius);background:var(--bg);box-shadow:var(--shadow);cursor:pointer;transition:box-shadow .15s,transform .15s}
+.org-dir:hover{transform:translateY(-1px)}
+.org-dir.aberta{box-shadow:0 0 0 2px var(--cor),var(--shadow)}
+.org-dir>.org-rotulo{text-align:center;margin:0}
+.org-dir-nome{text-align:center;color:var(--muted);font-size:11.5px;margin-bottom:4px}
+.org-dir .org-vazio{text-align:center;margin:8px 0}
+.org-abre{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:auto;padding:8px 10px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:inherit;font:inherit;font-size:12px;font-weight:600;cursor:pointer}
+.org-dir .org-abre{margin-top:8px}
+.org-abre:hover{background:var(--hover,rgba(127,127,127,.08))}
+.org-abre:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.org-abre:disabled{cursor:default;opacity:.6;font-weight:400}
+.org-seta{width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translateY(-2px);transition:transform .15s}
+[aria-expanded="true"]>.org-seta{transform:rotate(-135deg) translate(-1px,-1px)}
+.org-painel{margin-top:18px;padding-top:16px;border-top:1px dashed var(--line)}
+.org-painel-h{text-align:center;margin:0 0 12px}
+.org-coord header{cursor:pointer}
+.org-coord .org-abre{margin-top:8px}
+.org-coord:not(.aberta) .org-eq{display:none}
+.org-eq{margin-top:4px}
+.org.org-busca .org-painel{display:block!important}
+.org.org-busca .org-eq{display:block!important}
 .org-coord{border:1px solid var(--line);border-top:4px solid var(--cor);border-radius:var(--radius);padding:12px 10px 10px;box-shadow:var(--shadow);background:var(--surface);min-width:0}
 .org-coord header{display:flex;align-items:baseline;gap:8px;padding:0 4px 6px;min-width:0}
 .org-coord header b{font-family:Archivo,system-ui,sans-serif;font-size:14px}
@@ -2875,41 +2896,56 @@ function orgPessoa(u, grande, comSigla){
   return `<button type="button" class="org-p${grande?' grande':''}" data-act="ver-pessoa" data-v="${u.id}" data-busca="${esc(busca)}">${avatar(u, grande?56:40)}<span class="org-txt"><b>${esc(u.nome)}</b>${u.nome_completo&&u.nome_completo!==u.nome?`<small class="org-nc">${esc(u.nome_completo)}</small>`:''}<small>${grande?PAPEL[u.papel]+' · '+esc(U(u.unidade_id)?.sigla||''):comSigla?esc(U(u.unidade_id)?.sigla||''):''}</small><span class="org-res${u.resumo?'':' vazio'}">${u.resumo?esc(u.resumo):'Resumo a preencher'}</span></span></button>`;
 }
 function orgQuemEQuem(idsK){
-  const pes = ehSuper() ? pessoasAtivas().filter(u=>idsK.includes(u.unidade_id)) : pessoasAtivas();
+  /* Quem é quem é o mesmo para todos: a estrutura inteira, aberta aos poucos com cliques.
+     (As entregas continuam separadas por coordenação; aqui só aparece quem é a pessoa.) */
+  const pes = pessoasAtivas();
   const ordem = (a,b)=>a.nome.localeCompare(b.nome,'pt-BR');
   const peso = {superintendente:0, diretora:1, coordenador:2, equipe:3, leitura:4};
-  const rv = raizVisivel(), NOME = {superintendencia:'Superintendência', diretoria:'Diretoria', subsecretaria:'Subsecretaria', coordenacao:'Coordenação'};
-  const cadeia = [...acima(rv), ...(filhos(rv).length ? [rv] : [])];
-  const niveis = cadeia.map(uid=>{ const ps = pes.filter(u=>u.unidade_id===uid).sort((a,b)=>(peso[a.papel]-peso[b.papel])||ordem(a,b)); if(!ps.length) return '';
+  const NOME = {superintendencia:'Superintendência', diretoria:'Diretoria', subsecretaria:'Subsecretaria', coordenacao:'Coordenação'};
+  const de = (id)=>pes.filter(u=>u.unidade_id===id);
+  const minha = EU()?.unidade_id, meuCaminho = minha ? [...acima(minha), minha] : [];
+  /* topo: subsecretaria (se houver gente) e superintendência */
+  const topo = [...acima(CONFIG.raiz), CONFIG.raiz].map(uid=>{ const ps = de(uid).sort((a,b)=>(peso[a.papel]-peso[b.papel])||ordem(a,b)); if(!ps.length) return '';
     return `<div class="org-topo"><div class="org-rotulo">${NOME[U(uid).tipo]||''} · ${esc(U(uid).sigla)}</div>${ps.map(u=>orgPessoa(u, true)).join('')}</div>`; }).filter(Boolean);
-  const bloco = (id, conteudo)=>{ const un = U(id); return `<section class="org-coord" style="--cor:${corDe(id)}"><header><span class="dot" style="background:${corDe(id)}"></span><b>${esc(un.sigla)}</b><small>${esc(un.nome||'')}</small></header>${conteudo}</section>`; };
-  let blocos;
-  if(ehSuper()){
-    /* Superintendente: cada diretoria com a direção e os coordenadores (sem as equipes) */
-    blocos = filhos(rv).map(d=>{ const dir = pes.filter(u=>u.unidade_id===d.id).sort(ordem);
-      const coords = folhas(d.id).flatMap(c=>pes.filter(u=>u.unidade_id===c && u.papel==='coordenador'));
-      return bloco(d.id, `${dir.length?`<div class="org-rotulo">Direção</div>${dir.map(u=>orgPessoa(u)).join('')}`:''}${coords.length?`<div class="org-rotulo">Coordenações · ${folhas(d.id).length}</div>${coords.map(u=>orgPessoa(u, false, true)).join('')}`:''}`); }).join('');
+  const dirs = filhos(CONFIG.raiz).slice().sort((x,y)=>(x.sigla||'').localeCompare(y.sigla||'','pt-BR'));
+  const coordsDe = (d)=>folhas(d.id).filter(c=>c!==d.id && de(c).length);
+  if(UI.orgDir===undefined) UI.orgDir = dirs.find(d=>meuCaminho.includes(d.id))?.id || null;
+  if(!UI.orgCoords) UI.orgCoords = minha ? [minha] : [];
+  const cartaoDir = (d)=>{ const dir = de(d.id).sort(ordem), n = coordsDe(d).length, ab = UI.orgDir===d.id;
+    return `<div class="org-dir${ab?' aberta':''}" style="--cor:${corDe(d.id)}" data-act="org-dir" data-v="${d.id}">
+      <div class="org-rotulo">${esc(NOME[d.tipo]||'Diretoria')} · ${esc(d.sigla)}</div>
+      <small class="org-dir-nome">${esc(d.nome||'')}</small>
+      ${dir.map(u=>orgPessoa(u, true)).join('') || '<p class="note org-vazio">Direção sem acesso criado</p>'}
+      <button type="button" class="org-abre" data-act="org-dir" data-v="${d.id}" aria-expanded="${ab}" ${n?'':'disabled'}>${n?`Coordenações · ${n}`:'Nenhuma coordenação com acesso'}<span class="org-seta" aria-hidden="true"></span></button></div>`; };
+  const cartaoCoord = (id)=>{ const un = U(id), aqui = de(id), coords = aqui.filter(u=>u.papel==='coordenador').sort(ordem), eq = aqui.filter(u=>u.papel!=='coordenador').sort(ordem), ab = UI.orgCoords.includes(id);
+    return `<section class="org-coord${ab?' aberta':''}" style="--cor:${corDe(id)}" data-coord="${id}">
+      <header data-act="org-coord" data-v="${id}"><span class="dot" style="background:${corDe(id)}"></span><b>${esc(un.sigla)}</b><small>${esc(un.nome||'')}</small></header>
+      ${coords.length?`<div class="org-rotulo">Coordenação</div>${coords.map(u=>orgPessoa(u)).join('')}`:''}
+      ${eq.length?`<button type="button" class="org-abre" data-act="org-coord" data-v="${id}" aria-expanded="${ab}">Equipe · ${eq.length}<span class="org-seta" aria-hidden="true"></span></button>
+      <div class="org-eq">${eq.map(u=>orgPessoa(u)).join('')}</div>`:''}</section>`; };
+  const paineis = dirs.map(d=>`<div class="org-painel" data-dir="${d.id}"${UI.orgDir===d.id?'':' hidden'}><div class="org-rotulo org-painel-h">Coordenações da ${esc(d.sigla)}</div><div class="org-coords">${coordsDe(d).map(cartaoCoord).join('')}</div></div>`).join('');
+  return `<div class="org"><div class="org-niveis">${topo.join('<div class="org-liga" aria-hidden="true"></div>')}</div>
+    ${dirs.length?`<div class="org-liga" aria-hidden="true"></div><div class="org-dirs">${dirs.map(cartaoDir).join('')}</div>${paineis}`:''}</div>`;
+}
+function orgAlternar(el, a, v){
+  const org = el.closest('.org'); if(!org) return;
+  if(a==='org-dir'){
+    if(el.tagName==='BUTTON' && el.disabled) return;
+    UI.orgDir = UI.orgDir===v ? null : v;
+    org.querySelectorAll('.org-dir').forEach(c=>{ const ab = c.dataset.v===UI.orgDir; c.classList.toggle('aberta', ab); c.querySelector('.org-abre')?.setAttribute('aria-expanded', ab); });
+    org.querySelectorAll('.org-painel').forEach(p=>{ p.hidden = p.dataset.dir!==UI.orgDir; });
+    const p = org.querySelector(`.org-painel[data-dir="${UI.orgDir}"]`); if(p) p.scrollIntoView({behavior:'smooth', block:'nearest'});
   } else {
-    /* Quem é quem é o mesmo para todos: a estrutura inteira, com chefia, equipe e o que cada um faz.
-       (As entregas continuam separadas por coordenação; aqui só aparece quem é a pessoa.) */
-    const comPessoas = (id)=>pes.some(u=>u.unidade_id===id);
-    const blocoCoord = (id)=>{
-      const aqui = pes.filter(u=>u.unidade_id===id), coords = aqui.filter(u=>u.papel==='coordenador').sort(ordem), eq = aqui.filter(u=>u.papel!=='coordenador').sort(ordem);
-      return bloco(id, `${coords.length?`<div class="org-rotulo">Coordenação</div>${coords.map(u=>orgPessoa(u)).join('')}`:''}${eq.length?`<div class="org-rotulo">Equipe · ${eq.length}</div>${eq.map(u=>orgPessoa(u)).join('')}`:''}`); };
-    const minhaD = cadeia.find(id=>U(id).tipo==='diretoria') || null;
-    const dirs = filhos(CONFIG.raiz).slice().sort((x,y)=>(y.id===minhaD)-(x.id===minhaD) || (x.sigla||'').localeCompare(y.sigla||'','pt-BR'));
-    blocos = dirs.map(d=>{
-      const cs = folhas(d.id).filter(c=>!cadeia.includes(c) && comPessoas(c));
-      const dir = (d.id===minhaD || cadeia.includes(d.id)) ? [] : pes.filter(u=>u.unidade_id===d.id).sort(ordem);
-      if(!cs.length && !dir.length) return '';
-      return `${(dirs.length>1 && d.id!==minhaD)?`<div class="org-rotulo org-dir-h">${esc(NOME[d.tipo]||'Diretoria')} · ${esc(d.sigla)}</div>`:''}${dir.length?`<div class="org-topo">${dir.map(u=>orgPessoa(u, true)).join('')}</div>`:''}${cs.map(blocoCoord).join('')}`; }).join('');
+    const c = org.querySelector(`.org-coord[data-coord="${v}"]`); if(!c) return;
+    const ab = !c.classList.contains('aberta'); c.classList.toggle('aberta', ab); c.querySelector('.org-abre')?.setAttribute('aria-expanded', ab);
+    UI.orgCoords = ab ? [...new Set([...(UI.orgCoords||[]), v])] : (UI.orgCoords||[]).filter(x=>x!==v);
   }
-  return `<div class="org"><div class="org-niveis">${niveis.join('<div class="org-liga" aria-hidden="true"></div>')}</div>${blocos?`<div class="org-liga" aria-hidden="true"></div><div class="org-coords">${blocos}</div>`:''}</div>`;
 }
 function filtrarBusca(q){
   q = q.trim().toLowerCase(); let vis = 0;
   document.querySelectorAll('[data-busca]').forEach(el=>{ const ok=!q||el.dataset.busca.includes(q); el.hidden=!ok; if(ok) vis++; });
   const v = $('#busca-vazia'); if(v) v.hidden = vis>0;
+  document.querySelectorAll('.org').forEach(o=>o.classList.toggle('org-busca', !!q));
 }
 
 /* ---------- Relatórios ---------- */
@@ -6981,6 +7017,7 @@ document.addEventListener('click', (ev)=>{
     const u = DB.usuarios.find(x=>x.id===uid); abrirLink(linkWhats(u?u.telefone:'', txt)); return; }
   if(a==='aviso-entrega'){ const e = E(el.dataset.id); if(!e || !podeGerir(e.unidade_id)) return; const alvos = atribuidosDe(e.id).filter(x=>x!==EU().id);
     return modalAviso(alvos, textoLembrarEntrega(e, DB.usuarios.find(x=>x.id===alvos[0]))); }
+  if(a==='org-dir' || a==='org-coord') return orgAlternar(el, a, v);
   if(a==='foto-pessoa' || a==='ver-pessoa') return modalPerfil(v);
   if(a==='foto-remover'){ if(!podeTrocarFoto(v)) return; const rs=rascunhoPerfil(); const u=DB.usuarios.find(x=>x.id===v); delete u.foto; salvar(); render(); modalPerfil(v, rs); toast('Foto retirada'); return; }
   if(a==='baixar-anexo'){ const d=DB.documentos.find(x=>x.id===v);
