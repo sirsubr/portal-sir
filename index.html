@@ -545,6 +545,8 @@ select:focus,input:focus,textarea:focus{outline:none;border-color:var(--accent);
 .org-topo .org-rotulo{text-align:center;margin-top:0}
 .org-liga{align-self:center;width:2px;height:22px;background:var(--line)}
 .org-coords{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:14px;padding-top:14px;border-top:2px solid var(--line)}
+.org-coords>.org-dir-h{grid-column:1/-1;text-align:center;margin:8px 0 0}
+.org-coords>.org-topo{grid-column:1/-1;justify-self:center;width:min(100%,420px)}
 .org-coord{border:1px solid var(--line);border-top:4px solid var(--cor);border-radius:var(--radius);padding:12px 10px 10px;box-shadow:var(--shadow);background:var(--surface);min-width:0}
 .org-coord header{display:flex;align-items:baseline;gap:8px;padding:0 4px 6px;min-width:0}
 .org-coord header b{font-family:Archivo,system-ui,sans-serif;font-size:14px}
@@ -2873,7 +2875,7 @@ function orgPessoa(u, grande, comSigla){
   return `<button type="button" class="org-p${grande?' grande':''}" data-act="ver-pessoa" data-v="${u.id}" data-busca="${esc(busca)}">${avatar(u, grande?56:40)}<span class="org-txt"><b>${esc(u.nome)}</b>${u.nome_completo&&u.nome_completo!==u.nome?`<small class="org-nc">${esc(u.nome_completo)}</small>`:''}<small>${grande?PAPEL[u.papel]+' · '+esc(U(u.unidade_id)?.sigla||''):comSigla?esc(U(u.unidade_id)?.sigla||''):''}</small><span class="org-res${u.resumo?'':' vazio'}">${u.resumo?esc(u.resumo):'Resumo a preencher'}</span></span></button>`;
 }
 function orgQuemEQuem(idsK){
-  const pes = pessoasAtivas().filter(u=>idsK.includes(u.unidade_id));
+  const pes = ehSuper() ? pessoasAtivas().filter(u=>idsK.includes(u.unidade_id)) : pessoasAtivas();
   const ordem = (a,b)=>a.nome.localeCompare(b.nome,'pt-BR');
   const peso = {superintendente:0, diretora:1, coordenador:2, equipe:3, leitura:4};
   const rv = raizVisivel(), NOME = {superintendencia:'Superintendência', diretoria:'Diretoria', subsecretaria:'Subsecretaria', coordenacao:'Coordenação'};
@@ -2888,9 +2890,19 @@ function orgQuemEQuem(idsK){
       const coords = folhas(d.id).flatMap(c=>pes.filter(u=>u.unidade_id===c && u.papel==='coordenador'));
       return bloco(d.id, `${dir.length?`<div class="org-rotulo">Direção</div>${dir.map(u=>orgPessoa(u)).join('')}`:''}${coords.length?`<div class="org-rotulo">Coordenações · ${folhas(d.id).length}</div>${coords.map(u=>orgPessoa(u, false, true)).join('')}`:''}`); }).join('');
   } else {
-    blocos = desc(rv).filter(id=>!cadeia.includes(id) && idsK.includes(id) && pes.some(u=>u.unidade_id===id)).map(id=>{
+    /* Quem é quem é o mesmo para todos: a estrutura inteira, com chefia, equipe e o que cada um faz.
+       (As entregas continuam separadas por coordenação; aqui só aparece quem é a pessoa.) */
+    const comPessoas = (id)=>pes.some(u=>u.unidade_id===id);
+    const blocoCoord = (id)=>{
       const aqui = pes.filter(u=>u.unidade_id===id), coords = aqui.filter(u=>u.papel==='coordenador').sort(ordem), eq = aqui.filter(u=>u.papel!=='coordenador').sort(ordem);
-      return bloco(id, `${coords.length?`<div class="org-rotulo">Coordenação</div>${coords.map(u=>orgPessoa(u)).join('')}`:''}${eq.length?`<div class="org-rotulo">Equipe · ${eq.length}</div>${eq.map(u=>orgPessoa(u)).join('')}`:''}`); }).join('');
+      return bloco(id, `${coords.length?`<div class="org-rotulo">Coordenação</div>${coords.map(u=>orgPessoa(u)).join('')}`:''}${eq.length?`<div class="org-rotulo">Equipe · ${eq.length}</div>${eq.map(u=>orgPessoa(u)).join('')}`:''}`); };
+    const minhaD = cadeia.find(id=>U(id).tipo==='diretoria') || null;
+    const dirs = filhos(CONFIG.raiz).slice().sort((x,y)=>(y.id===minhaD)-(x.id===minhaD) || (x.sigla||'').localeCompare(y.sigla||'','pt-BR'));
+    blocos = dirs.map(d=>{
+      const cs = folhas(d.id).filter(c=>!cadeia.includes(c) && comPessoas(c));
+      const dir = (d.id===minhaD || cadeia.includes(d.id)) ? [] : pes.filter(u=>u.unidade_id===d.id).sort(ordem);
+      if(!cs.length && !dir.length) return '';
+      return `${(dirs.length>1 && d.id!==minhaD)?`<div class="org-rotulo org-dir-h">${esc(NOME[d.tipo]||'Diretoria')} · ${esc(d.sigla)}</div>`:''}${dir.length?`<div class="org-topo">${dir.map(u=>orgPessoa(u, true)).join('')}</div>`:''}${cs.map(blocoCoord).join('')}`; }).join('');
   }
   return `<div class="org"><div class="org-niveis">${niveis.join('<div class="org-liga" aria-hidden="true"></div>')}</div>${blocos?`<div class="org-liga" aria-hidden="true"></div><div class="org-coords">${blocos}</div>`:''}</div>`;
 }
