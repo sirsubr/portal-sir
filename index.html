@@ -7141,7 +7141,12 @@ document.addEventListener('click', (ev)=>{
   if(a==='lg-repedir'){ telaLogin('pedir'); return; }
   if(a==='lg-esqueci'){ const em = ($('#lg-email')?.value||'').trim(), m = $('#tela-login .lg-msg');
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){ if(m) m.textContent = 'Escreva o seu e-mail acima e clique de novo em Esqueci a senha.'; return; }
-    NUVEM.auth.sendPasswordResetEmail(em).then(()=>{ if(m) m.textContent = 'Se o e-mail tiver cadastro, chega uma mensagem para criar outra senha. Olhe também o lixo eletrônico.'; }).catch(()=>{ if(m) m.textContent = 'Não foi possível enviar agora. Tente de novo.'; }); return; }
+    const ok = ()=>{ if(m){ m.textContent = 'Se o e-mail tiver cadastro, chega em alguns minutos uma mensagem do Portal SIR para criar outra senha. Olhe também o lixo eletrônico.'; m.classList.add('lg-msg-info'); } };
+    if(m){ m.textContent = 'Enviando…'; m.classList.add('lg-msg-info'); }
+    const pelaFirebase = ()=>NUVEM.auth.sendPasswordResetEmail(em).then(()=>{ if(m) m.textContent = 'Se o e-mail tiver cadastro, chega uma mensagem para criar outra senha. Olhe também o lixo eletrônico.'; }).catch(()=>{ if(m) m.textContent = 'Não foi possível enviar agora. Tente de novo.'; });
+    if(CONFIG.driveUrl) fetch(CONFIG.driveUrl, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify({acao:'senha', email:em})})
+      .then(r=>r.json()).then(j=>{ if(j && j.ok) ok(); else pelaFirebase(); }).catch(pelaFirebase);
+    else pelaFirebase(); return; }
   if(a==='sol-aprovar'){ if(ehAdmin()) modalAprovar(v); return; }
   if(a==='sol-recusar'){ if(ehAdmin()) modalRecusar(v); return; }
   if(a==='nv-estrutura'){ criarEstruturaNuvem(); return; }
