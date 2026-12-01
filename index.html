@@ -1462,6 +1462,9 @@ body.sem-sessao #chat-btn, body.sem-sessao .chat-fab, body.sem-sessao .chat{disp
 .lg-grande{height:42px;font-size:14.5px;justify-content:center}
 .lg-link{border:0;background:none;padding:0;font:inherit;font-size:13px;color:var(--accent);cursor:pointer;text-decoration:underline;text-underline-offset:2px;align-self:flex-start}
 .lg-msg{min-height:1.2em;margin:0;font-size:13px;color:var(--crit)}
+.lg-msg.lg-msg-info{color:var(--muted)}
+.lg-form button.primary:disabled{position:relative;color:transparent!important;cursor:progress;opacity:1}
+.lg-form button.primary:disabled::after{content:"";position:absolute;inset:0;margin:auto;width:20px;height:20px;border-radius:50%;border:2.5px solid rgba(255,255,255,.45);border-top-color:#fff;animation:lggira .8s linear infinite}
 .lg-proto{background:var(--warn-soft);padding:8px 12px;border-radius:10px}
 .lg-aceite{display:flex;gap:10px;align-items:flex-start;font-size:12.5px;color:var(--muted);line-height:1.45}
 .lg-aceite input{margin-top:3px;width:auto}
@@ -1491,6 +1494,32 @@ body.sem-sessao #chat-btn, body.sem-sessao .chat-fab, body.sem-sessao .chat{disp
 .man-abas{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
 .man-abas button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 14px;font:inherit;font-size:13px;color:var(--ink);cursor:pointer}
 .man-abas button[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+
+/* ---------- Vidro (efeito translúcido, leve) ---------- */
+:root{--topo:64px;--vidro-blur:saturate(180%) blur(22px)}
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  .topbar{position:sticky;top:0;z-index:12;background:color-mix(in srgb,var(--surface) 80%,transparent)!important;-webkit-backdrop-filter:var(--vidro-blur);backdrop-filter:var(--vidro-blur);transition:box-shadow .2s}
+  :root:not([data-theme="dark"]) .topbar{background:color-mix(in srgb,var(--bg) 78%,transparent)!important}
+  body.rolou .topbar{box-shadow:0 1px 0 color-mix(in srgb,var(--line) 80%,transparent),0 8px 24px -16px rgba(16,24,40,.25)!important}
+  .pz-grupo-h{top:var(--topo)}
+  .rel-opcoes{top:calc(var(--topo) + 16px)}
+  .reu-barra{top:calc(var(--topo) + 8px)}
+  .overlay{background:rgba(10,18,22,.32);-webkit-backdrop-filter:blur(6px) saturate(120%);backdrop-filter:blur(6px) saturate(120%)}
+  .chat-fab{background:color-mix(in srgb,var(--ink) 74%,transparent);-webkit-backdrop-filter:var(--vidro-blur);backdrop-filter:var(--vidro-blur);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 0 0 1px rgba(255,255,255,.08),0 10px 28px -6px rgba(0,0,0,.35);transition:transform .15s,box-shadow .15s}
+  .chat-fab:hover{transform:translateY(-1px)}
+  #tela-login{background:
+    radial-gradient(40rem 30rem at 10% 15%,color-mix(in srgb,#0f3b4a 40%,transparent),transparent 70%),
+    radial-gradient(34rem 26rem at 88% 82%,color-mix(in srgb,var(--accent) 34%,transparent),transparent 70%),
+    radial-gradient(26rem 20rem at 70% 10%,rgba(214,170,90,.28),transparent 70%),var(--bg)}
+  .lg-caixa{background:color-mix(in srgb,var(--surface) 64%,transparent);-webkit-backdrop-filter:var(--vidro-blur);backdrop-filter:var(--vidro-blur);border-color:color-mix(in srgb,var(--line) 60%,rgba(255,255,255,.5));box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 30px 80px -20px rgba(16,24,40,.22)}
+  .lg-lado{background:linear-gradient(160deg,rgba(15,59,74,.94),rgba(11,46,58,.88))}
+}
+@media (prefers-reduced-transparency: reduce){
+  .topbar,.lg-caixa,.chat-fab,.overlay{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+  .topbar{background:var(--surface)!important} :root:not([data-theme="dark"]) .topbar{background:var(--bg)!important}
+  .lg-caixa{background:var(--surface)} .chat-fab{background:var(--ink)} .overlay{background:rgba(10,18,22,.5)}
+}
+@media print{ .topbar{position:static} }
 </style>
 </head>
 <body>
@@ -1573,6 +1602,9 @@ async function iniciarNuvem(){
   NUVEM.auth = firebase.auth(); NUVEM.fs = firebase.firestore(); window.firebaseAuth = NUVEM.auth;
   if(CONFIG.firebaseEmulador){ NUVEM.auth.useEmulator('http://127.0.0.1:9099'); NUVEM.fs.useEmulator('127.0.0.1', 8089); }
   NUVEM.auth.languageCode = 'pt-BR';
+  /* links dos e-mails do Firebase (confirmar e-mail, criar nova senha) abrem aqui, no visual do portal */
+  const qp = new URLSearchParams(location.search);
+  if(qp.get('mode') && qp.get('oobCode')){ acaoEmail(qp.get('mode'), qp.get('oobCode')); return; }
   NUVEM.auth.onAuthStateChanged(async (user)=>{
     pararOuvintes();
     if(!user){ NUVEM.uid = null; telaLogin('entrar'); return; }
@@ -1702,7 +1734,7 @@ function telaLogin(modo, msg, extra){
       <div class="lg-links"><button class="lg-link" data-act="lg-manual">Manual do portal</button><button class="lg-link" data-act="lg-modo" data-v="ajuda">Ajuda e suporte</button></div></aside>`;
   const abas = ['entrar','pedir'].includes(modo) ? `<div class="lg-abas" role="tablist"><button role="tab" aria-selected="${modo==='entrar'}" data-act="lg-modo" data-v="entrar">Entrar</button><button role="tab" aria-selected="${modo==='pedir'}" data-act="lg-modo" data-v="pedir">Pedir acesso</button></div>` : '';
   let corpo = '';
-  if(modo==='carregando') corpo = `<div class="lg-centro"><span class="lg-gira" aria-hidden="true"></span><p>Abrindo o portal…</p></div>`;
+  if(modo==='carregando') corpo = `<div class="lg-centro" role="status"><span class="lg-gira" aria-hidden="true"></span><p>Abrindo o portal…</p><p class="note lg-demora" hidden>Carregando as entregas, pastas e contatos. No primeiro acesso pode levar alguns segundos.</p></div>`;
   else if(modo==='erro') corpo = `<div class="lg-centro"><h2>Algo deu errado</h2><p>${esc(msg||'')}</p><button class="btn primary" data-act="lg-recarregar">Tentar de novo</button></div>`;
   else if(modo==='entrar') corpo = `<form class="lg-form" data-form="lg-entrar" novalidate>
       <h2>Entrar</h2>
@@ -1740,7 +1772,7 @@ function telaLogin(modo, msg, extra){
       <label class="check lg-aceite"><input type="checkbox" name="aceite" required> Li e concordo: o portal é de uso interno; meus dados de trabalho (nome, e-mail, unidade) ficam registrados para controle de acesso, conforme a LGPD.</label>
       <p class="lg-msg" role="alert">${esc(msg||'')}</p>
       <button class="btn primary lg-grande">Enviar pedido</button></form>`;
-  } else if(modo==='enviado') corpo = `<div class="lg-centro"><span class="lg-ok" aria-hidden="true">✓</span><h2>Pedido enviado</h2><p>${proto?'No protótipo, o pedido aparece na página da Administração, em Pedidos de acesso.':'Seu pedido vai ser conferido. Quando for liberado, é só entrar com o seu e-mail e a senha que você criou.'}</p>${proto?'':'<p class="note">Mandamos um e-mail para confirmar o seu endereço. Confirme por lá.</p>'}<button class="btn" data-act="lg-modo" data-v="entrar">Voltar para entrar</button></div>`;
+  } else if(modo==='enviado') corpo = `<div class="lg-centro"><span class="lg-ok" aria-hidden="true">✓</span><h2>Pedido enviado</h2><p>${proto?'No protótipo, o pedido aparece na página da Administração, em Pedidos de acesso.':'Seu pedido vai ser conferido. Quando for liberado, é só entrar com o seu e-mail e a senha que você criou.'}</p><button class="btn" data-act="lg-modo" data-v="entrar">Voltar para entrar</button></div>`;
   else if(modo==='espera'){ const s = extra&&extra.sol, desl = extra&&extra.eu && !ativoU(extra.eu);
     corpo = `<div class="lg-centro">${desl?`<h2>Acesso desligado</h2><p>Seu acesso ao portal está desligado. Se foi engano, fale com o suporte.</p>`
       : s&&s.status==='recusado' ? `<h2>Pedido não aprovado</h2><p>${esc(s.motivo_recusa||'O pedido não foi aprovado.')}</p><button class="btn" data-act="lg-repedir">Pedir de novo</button>`
@@ -1759,26 +1791,37 @@ function telaLogin(modo, msg, extra){
       <div class="lg-acoes">${sup.email?`<a class="btn primary" href="mailto:${esc(sup.email)}?subject=${encodeURIComponent('Portal SIR · suporte')}">Escrever e-mail</a>${sup.teams?`<a class="btn" href="https://teams.microsoft.com/l/chat/0/0?users=${encodeURIComponent(sup.teams)}" target="_blank" rel="noopener">Chamar no Teams</a>`:''}`:'<p class="note">O contato do suporte ainda não foi configurado (CONFIG.suporte).</p>'}</div>
       ${sup.nome?`<p class="note">Suporte: ${esc(sup.nome)}${sup.email?' · '+esc(sup.email):''}</p>`:''}
       <button type="button" class="lg-link" data-act="lg-modo" data-v="${NUVEM.on&&NUVEM.uid?'voltar-espera':'entrar'}">← Voltar</button></div>`;
+  else if(modo==='acao-ok') corpo = `<div class="lg-centro"><span class="lg-ok" aria-hidden="true">✓</span><h2>${esc(extra&&extra.titulo||'Pronto')}</h2><p>${esc(extra&&extra.texto||'')}</p><button class="btn primary lg-grande" data-act="lg-ir-login">Entrar no portal</button></div>`;
+  else if(modo==='acao-erro') corpo = `<div class="lg-centro"><h2>Este link não vale mais</h2><p>Ele já foi usado ou venceu, porque esses links valem por pouco tempo. Se era para criar uma senha, entre na tela do portal e clique em <b>Esqueci a senha</b> para receber outro.</p><button class="btn primary lg-grande" data-act="lg-ir-login">Ir para o portal</button><button type="button" class="lg-link" data-act="lg-modo" data-v="ajuda">Falar com o suporte</button></div>`;
+  else if(modo==='nova-senha') corpo = `<form class="lg-form" data-form="lg-novasenha" novalidate>
+      <h2>Crie uma nova senha</h2><p class="note">Para a conta <b>${esc(NUVEM.acao&&NUVEM.acao.email||'')}</b>. Escolha uma senha que só você sabe.</p>
+      <label class="field" for="ln-nova">Nova senha<input type="password" id="ln-nova" name="nova" required minlength="8" autocomplete="new-password"></label>
+      <label class="field" for="ln-nova2">Repita a nova senha<input type="password" id="ln-nova2" name="nova2" required minlength="8" autocomplete="new-password"></label>
+      <p class="note">Pelo menos 8 caracteres, com letras e números.</p>
+      <p class="lg-msg" role="alert">${esc(msg||'')}</p>
+      <button class="btn primary lg-grande">Salvar nova senha</button></form>`;
   else if(modo==='manual') corpo = `<div class="lg-form lg-manual">${manualPublico()}<button type="button" class="lg-link" data-act="lg-modo" data-v="entrar">← Voltar</button></div>`;
   t.innerHTML = `<div class="lg-fundo"><div class="lg-caixa ${modo==='manual'?'larga':''}">${modo==='manual'?'':lado}<section class="lg-principal">${abas}${corpo}</section></div>
     <p class="lg-rodape">Uso interno da ${esc(CONFIG.org)}. Dados tratados conforme a LGPD. ${proto?'· Protótipo: os dados ficam só neste navegador.':''}</p></div>`;
   t.querySelector('input:not([type=checkbox]), select')?.focus();
+  if(modo==='carregando') setTimeout(()=>{ const d = t.querySelector('.lg-demora'); if(d) d.hidden = false; }, 3000);
 }
 async function entrarPortal(f, fd){
-  const msg = (m)=>{ const e = f.querySelector('.lg-msg'); if(e) e.textContent = m; };
+  const msg = (m, info)=>{ const e = f.querySelector('.lg-msg'); if(e){ e.textContent = m; e.classList.toggle('lg-msg-info', !!info); } };
   if(!NUVEM.on){ const q = DB.usuarios.find(u=>u.id===fd.quem); if(q && q.trocar_senha==='SIM'){ NUVEM.eu = q; telaLogin('trocar'); return; }
     UI.usuarioId = fd.quem; try{ localStorage.setItem(CONFIG.chave+'-usuario', UI.usuarioId); sessionStorage.setItem(CONFIG.chave+'-sessao','1'); }catch(e){}
     document.body.classList.remove('sem-sessao'); $('#tela-login')?.remove(); UI.pasta = null; UI.tab = 'geral'; location.hash = ''; render(); montarChat(); return; }
   const email = (fd.email||'').trim().toLowerCase(), senha = fd.senha||'';
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return msg('Confira o e-mail.');
   if(senha.length < 8) return msg('A senha tem pelo menos 8 caracteres.');
-  f.querySelector('button.primary').disabled = true; msg('Entrando…');
+  f.querySelector('button.primary').disabled = true; msg('Conferindo o seu acesso…', true);
+  setTimeout(()=>{ if(f.isConnected && f.querySelector('button.primary').disabled) msg('Ainda conferindo… o primeiro acesso costuma levar alguns segundos a mais.', true); }, 4000);
   NUVEM.ultSenha = senha;
   try{ await NUVEM.auth.signInWithEmailAndPassword(email, senha); }
   catch(e){ f.querySelector('button.primary').disabled = false; msg(/wrong-password|invalid-credential|user-not-found|invalid-login/.test(e.code||'') ? 'E-mail ou senha não conferem. Se ainda não tem acesso, clique em Pedir acesso.' : /too-many/.test(e.code||'') ? 'Muitas tentativas. Espere alguns minutos ou troque a senha em Esqueci a senha.' : 'Não foi possível entrar agora. Tente de novo.'); }
 }
 async function pedirAcesso(f, fd){
-  const msg = (m)=>{ const e = f.querySelector('.lg-msg'); if(e) e.textContent = m; };
+  const msg = (m, info)=>{ const e = f.querySelector('.lg-msg'); if(e){ e.textContent = m; e.classList.toggle('lg-msg-info', !!info); } };
   const nomeC = (fd.nome_completo||'').trim().replace(/\s+/g,' '), nome = (fd.nome||'').trim().replace(/\s+/g,' '), email = (fd.email||'').trim().toLowerCase();
   if(nomeC.length < 5 || !/^[A-Za-zÀ-ÿ' .-]+$/.test(nomeC)) return msg('Escreva o nome completo, só com letras.');
   if(nome.length < 2 || !/^[A-Za-zÀ-ÿ' .-]+$/.test(nome)) return msg('Diga como quer ser chamada(o), só com letras.');
@@ -1794,19 +1837,43 @@ async function pedirAcesso(f, fd){
     if(String(fd.senha||'').length < 8) return msg('A senha precisa ter pelo menos 8 caracteres.');
     if(fd.senha !== fd.senha2) return msg('As duas senhas não estão iguais.');
   }
-  f.querySelector('button.primary').disabled = true; msg('Enviando…');
+  f.querySelector('button.primary').disabled = true; msg('Criando o seu cadastro e enviando o pedido…', true);
   try{
     const u = logado || (await NUVEM.auth.createUserWithEmailAndPassword(email, fd.senha)).user;
     await NUVEM.fs.collection('solicitacoes').doc(u.uid).set({...pedido, email:u.email});
-    try{ await u.sendEmailVerification(); }catch(e){}
     telaLogin('enviado');
   }catch(e){ f.querySelector('button.primary').disabled = false;
     msg(/email-already-in-use/.test(e.code||'') ? 'Esse e-mail já tem cadastro. Entre com ele (ou use Esqueci a senha).' : /weak-password/.test(e.code||'') ? 'Senha fraca. Use pelo menos 8 caracteres, misturando letras e números.' : 'Não foi possível enviar agora. Tente de novo ou fale com o suporte.'); }
 }
 
+/* ---------- Links que chegam por e-mail (Firebase › Authentication › Templates › URL de ação = endereço do portal) ---------- */
+async function acaoEmail(modo, cod){
+  NUVEM.acao = {modo, cod};
+  try{
+    if(modo==='verifyEmail'){ await NUVEM.auth.applyActionCode(cod);
+      telaLogin('acao-ok', '', {titulo:'E-mail confirmado', texto:'Tudo certo. Se você pediu acesso, o portal abre assim que o pedido for liberado. Entre com o seu e-mail e a sua senha.'}); }
+    else if(modo==='resetPassword'){ NUVEM.acao.email = await NUVEM.auth.verifyPasswordResetCode(cod); telaLogin('nova-senha'); }
+    else if(modo==='recoverEmail'){ const info = await NUVEM.auth.checkActionCode(cod); await NUVEM.auth.applyActionCode(cod);
+      telaLogin('acao-ok', '', {titulo:'E-mail da conta restaurado', texto:`A conta voltou para ${info.data.email||'o e-mail anterior'}. Se não foi você que fez a mudança, crie outra senha agora, em Esqueci a senha.`}); }
+    else telaLogin('acao-erro');
+  }catch(e){ console.warn(e); telaLogin('acao-erro'); }
+}
+async function novaSenhaPorLink(f, fd){
+  const msg = (m, info)=>{ const e = f.querySelector('.lg-msg'); if(e){ e.textContent = m; e.classList.toggle('lg-msg-info', !!info); } };
+  const nova = fd.nova||'';
+  if(nova.length < 8 || !/[A-Za-zÀ-ÿ]/.test(nova) || !/\d/.test(nova)) return msg('A senha precisa ter pelo menos 8 caracteres, com letras e números.');
+  if(nova !== fd.nova2) return msg('As duas senhas não estão iguais.');
+  f.querySelector('button.primary').disabled = true; msg('Salvando a sua senha…', true);
+  try{ await NUVEM.auth.confirmPasswordReset(NUVEM.acao.cod, nova);
+    telaLogin('acao-ok', '', {titulo:'Senha criada', texto:'Pronto. Entre no portal com o seu e-mail e a nova senha.'}); }
+  catch(e){ f.querySelector('button.primary').disabled = false;
+    if(/weak-password/.test(e.code||'')) return msg('Senha fraca. Use pelo menos 8 caracteres, misturando letras e números.');
+    telaLogin('acao-erro'); }
+}
+
 /* ---------- Primeiro acesso: trocar a senha provisória ---------- */
 async function trocarSenha(f, fd){
-  const msg = (m)=>{ const e = f.querySelector('.lg-msg'); if(e) e.textContent = m; };
+  const msg = (m, info)=>{ const e = f.querySelector('.lg-msg'); if(e){ e.textContent = m; e.classList.toggle('lg-msg-info', !!info); } };
   const nova = fd.nova||'', atual = NUVEM.ultSenha || fd.atual || '';
   if(nova.length < 8 || !/[A-Za-zÀ-ÿ]/.test(nova) || !/\d/.test(nova)) return msg('A senha precisa ter pelo menos 8 caracteres, com letras e números.');
   if(nova !== fd.nova2) return msg('As duas senhas não estão iguais.');
@@ -1815,7 +1882,7 @@ async function trocarSenha(f, fd){
   if(!NUVEM.on){ Object.assign(eu, {trocar_senha:'NÃO', senha_trocada_em:agoraStr(), aceite_lgpd:agoraStr()}); salvar(); NUVEM.eu = null; entrarPortal(f, {quem:eu.id}); return; }
   if(!atual) return msg('Escreva a senha provisória.');
   if(nova === atual) return msg('Escolha uma senha diferente da provisória.');
-  f.querySelector('button.primary').disabled = true; msg('Salvando…');
+  f.querySelector('button.primary').disabled = true; msg('Salvando a sua senha…', true);
   try{
     const user = NUVEM.auth.currentUser;
     if(!NUVEM.ultSenha) await user.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(user.email, atual));
@@ -7070,6 +7137,7 @@ document.addEventListener('click', (ev)=>{
   if(a==='lg-manual'){ telaLogin('manual'); return; }
   if(a==='lg-sair'){ sairPortal(); return; }
   if(a==='lg-recarregar'){ location.reload(); return; }
+  if(a==='lg-ir-login'){ location.replace(location.origin + location.pathname); return; }
   if(a==='lg-repedir'){ telaLogin('pedir'); return; }
   if(a==='lg-esqueci'){ const em = ($('#lg-email')?.value||'').trim(), m = $('#tela-login .lg-msg');
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){ if(m) m.textContent = 'Escreva o seu e-mail acima e clique de novo em Esqueci a senha.'; return; }
@@ -7316,6 +7384,7 @@ document.addEventListener('submit', (ev)=>{
   if(tipo==='lg-entrar'){ entrarPortal(f, fd); return; }
   if(tipo==='lg-pedir'){ pedirAcesso(f, fd); return; }
   if(tipo==='lg-trocar'){ trocarSenha(f, fd); return; }
+  if(tipo==='lg-novasenha'){ novaSenhaPorLink(f, fd); return; }
   if(tipo==='ac-criar'){ criarAcessos(f); return; }
   if(tipo==='ia-ajuste'){ salvarLimitesIA(f, fd); return; }
   if(tipo==='sol-aprovar'){ aprovarPedido(f, fd); return; }
@@ -7469,6 +7538,12 @@ else {
   let sessao = false; try{ sessao = sessionStorage.getItem(CONFIG.chave+'-sessao')==='1'; }catch(e){}
   if(sessao) montarChat(); else telaLogin('entrar');
 }
+</script>
+<script>
+(function(){ const tb=document.querySelector('.topbar'); if(!tb) return;
+  const mede=()=>document.documentElement.style.setProperty('--topo', tb.offsetHeight+'px');
+  try{ new ResizeObserver(mede).observe(tb); }catch(e){ addEventListener('resize', mede); } mede();
+  const rola=()=>document.body.classList.toggle('rolou', scrollY>4); addEventListener('scroll', rola, {passive:true}); rola(); })();
 </script>
 </body>
 </html>
