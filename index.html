@@ -1561,6 +1561,8 @@ const CONFIG = {
   org: 'SES-MG',
   // URL /exec do Apps Script drive-anexos.gs. Vazia no protótipo: os anexos ficam no navegador.
   driveUrl: 'https://script.google.com/macros/s/AKfycbz9VNwWFI3BFRvErurk2Qvsyd6TmUjJxozHLgVG2o7zyh_k9EEQlaW6okv4kHF5SHHH/exec',
+  // Esqueci a senha pelo Apps Script (e-mail com o visual do portal, saindo do Gmail). Se falhar, vai o e-mail do Firebase.
+  senhaPeloScript: true,
   chave: 'portal-dmps-v14',
   // Firebase do portal (Console do Firebase > Configurações do projeto > Seus apps > Web).
   // Vazio = protótipo, com os dados só neste navegador.
@@ -7142,11 +7144,16 @@ document.addEventListener('click', (ev)=>{
   if(a==='lg-esqueci'){ const em = ($('#lg-email')?.value||'').trim(), m = $('#tela-login .lg-msg');
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){ if(m) m.textContent = 'Escreva o seu e-mail acima e clique de novo em Esqueci a senha.'; return; }
     const ok = ()=>{ if(m){ m.textContent = 'Se o e-mail tiver cadastro, chega em alguns minutos uma mensagem do Portal SIR para criar outra senha. Olhe também o lixo eletrônico.'; m.classList.add('lg-msg-info'); } };
-    if(m){ m.textContent = 'Enviando…'; m.classList.add('lg-msg-info'); }
+    if(m){ m.textContent = 'Enviando… pode levar uns segundos.'; m.classList.add('lg-msg-info'); }
     const pelaFirebase = ()=>NUVEM.auth.sendPasswordResetEmail(em).then(()=>{ if(m) m.textContent = 'Se o e-mail tiver cadastro, chega uma mensagem para criar outra senha. Olhe também o lixo eletrônico.'; }).catch(()=>{ if(m) m.textContent = 'Não foi possível enviar agora. Tente de novo.'; });
-    if(CONFIG.driveUrl) fetch(CONFIG.driveUrl, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify({acao:'senha', email:em})})
-      .then(r=>r.json()).then(j=>{ if(j && j.ok) ok(); else pelaFirebase(); }).catch(pelaFirebase);
-    else pelaFirebase(); return; }
+    // nunca fica "Enviando…" para sempre: sem resposta do Apps Script em 25 s, usa o e-mail do Firebase
+    let feito = false; const fim = (bom)=>{ if(feito) return; feito = true; clearTimeout(rel); bom ? ok() : pelaFirebase(); };
+    const rel = setTimeout(()=>{ console.warn('Esqueci a senha: Apps Script sem resposta'); fim(false); }, 25000);
+    // e-mail do Gmail não chega no Outlook da SES: por padrão vai o e-mail do Firebase (feio, mas entregue)
+    if(CONFIG.driveUrl && CONFIG.senhaPeloScript) fetch(CONFIG.driveUrl, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify({acao:'senha', email:em})})
+      .then(r=>r.text()).then(t=>{ let j = null; try{ j = JSON.parse(t); }catch(e){ console.warn('Esqueci a senha: resposta inesperada do Apps Script', t.slice(0,300)); } fim(!!(j && j.ok)); })
+      .catch(e=>{ console.warn('Esqueci a senha:', e); fim(false); });
+    else fim(false); return; }
   if(a==='sol-aprovar'){ if(ehAdmin()) modalAprovar(v); return; }
   if(a==='sol-recusar'){ if(ehAdmin()) modalRecusar(v); return; }
   if(a==='nv-estrutura'){ criarEstruturaNuvem(); return; }
