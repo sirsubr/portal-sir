@@ -1933,7 +1933,7 @@ async function trocarSenha(f, fd){
     const muda = {trocar_senha:'NÃO', senha_trocada_em:agoraStr(), aceite_lgpd:agoraStr()};
     await NUVEM.fs.collection('usuarios').doc(user.uid).update(muda);
     NUVEM.ultSenha = ''; NUVEM.eu = null; Object.assign(eu, muda);
-    telaLogin('carregando'); await abrirNuvem(eu); toast('Senha criada. Bem-vinda(o) ao portal!');
+    telaLogin('carregando'); await abrirNuvem(eu); toast('Senha criada. Bem-vindo(a) ao portal!');
   }catch(e){ f.querySelector('button.primary').disabled = false; console.warn(e);
     msg(/wrong-password|invalid-credential/.test(e.code||'') ? 'A senha provisória não confere.' : /weak-password/.test(e.code||'') ? 'Senha fraca. Misture letras e números.' : /recent-login/.test(e.code||'') ? 'Por segurança, saia e entre de novo com a senha provisória.' : 'Não foi possível salvar agora. Tente de novo.'); }
 }
@@ -2110,14 +2110,14 @@ function manualPublico(){
   ${secM('Como as atividades chegam', itens(['O subsecretário cria as atividades no Planner, no bucket da unidade, e marca os responsáveis.', 'O portal lê o Planner do jeito que ele está: a atividade fica na unidade do bucket e aparece para <b>quem foi marcado</b> no card, no sininho e em Meu dia.', 'Você acompanha e atualiza <b>no portal</b>, não no Planner. A superintendência lê tudo e responde ao subsecretário no Planner.', 'Card sem ninguém marcado é encaminhado pela superintendência ou pela direção até chegar a quem vai fazer.']))}
   ${secM('Qual perfil pedir (para quem chegou agora)', itens(['<b>Equipe:</b> quem executa as entregas da coordenação. Vê só as entregas em que está atribuído(a).', '<b>Coordenação:</b> quem coordena e distribui as entregas.', '<b>Direção:</b> quem dirige uma diretoria.', '<b>Superintendência:</b> a superintendente.', '<b>Só leitura:</b> quem só precisa consultar.']) + '<p>Na dúvida, peça <b>Equipe</b>. O perfil pode ser ajustado depois.</p>')}
   ${secM('Entrar e sair', itens(['Entre com o e-mail institucional e a sua senha.', 'Esqueceu a senha? Na tela de entrada, clique em <b>Esqueci a senha</b> e siga o e-mail.', 'Use <b>Sair</b>, no alto da tela, em computador de uso comum.']))}
-  ${secM('O que você encontra', itens(['<b>Meu dia:</b> o que vence, o que mudou e onde você foi marcada(o).', '<b>Sua coordenação:</b> entregas, pastas, como fazemos, contatos e equipe.', '<b>Planner da SIR:</b> os cards do Planner, para quem acompanha a reunião.', '<b>Contatos da SUBR:</b> nível central e as 28 regionais, com busca.', '<b>Relatórios, backup e passagem de função.</b>']))}
+  ${secM('O que você encontra', itens(['<b>Meu dia:</b> o que vence, o que mudou e onde você foi marcado(a).', '<b>Sua coordenação:</b> entregas, pastas, como fazemos, contatos e equipe.', '<b>Planner da SIR:</b> os cards do Planner, para quem acompanha a reunião.', '<b>Contatos da SUBR:</b> nível central e as 28 regionais, com busca.', '<b>Relatórios, backup e passagem de função.</b>']))}
   ${secM('Cuidados (LGPD)', itens(['Registre só informação de trabalho.', '<b>Nunca</b> coloque dados de pacientes, CPF ou Cartão SUS. O portal bloqueia.', 'Não compartilhe a sua senha.', 'Você pode pedir a correção ou a exclusão dos seus dados pelo suporte.']))}
   ${secM('Ajuda', `<p>Não conseguiu entrar ou pedir acesso? ${suporteTxt()}.</p>`)}
   </div>`;
 }
 /* blocos comuns aos perfis */
 const MC = {
-  dia: ()=>secM('Meu dia', itens(['É a primeira tela: o que vence hoje e nos próximos dias, o que mudou e onde você foi marcada(o).', 'Seus compromissos: inclua à mão ou traga a agenda do Outlook ou do Google pelo link iCal (Meu dia › Trazer a agenda).', 'Lembretes no WhatsApp: ligue em Meu dia, escolha horário e dias. Só vai para quem ligou, e dá para desligar a qualquer momento.'])),
+  dia: ()=>secM('Meu dia', itens(['É a primeira tela: o que vence hoje e nos próximos dias, o que mudou e onde você foi marcado(a).', 'Seus compromissos: inclua à mão ou traga a agenda do Outlook ou do Google pelo link iCal (Meu dia › Trazer a agenda).', 'Lembretes no WhatsApp: ligue em Meu dia, escolha horário e dias. Só vai para quem ligou, e dá para desligar a qualquer momento.'])),
   sino: ()=>secM('Notificações e @', itens(['O <b>sininho</b>, no alto, mostra o que chegou: card novo do Planner, atribuição, @menção, mudança.', 'Para avisar alguém numa atualização, escreva <b>@</b> e o nome. A pessoa recebe no sininho.', 'Clique na notificação para ir direto à entrega.'])),
   perfil: ()=>secM('Meu perfil', itens(['Clique na sua foto, no alto do menu.', 'Coloque foto (opcional), nome completo, telefone de trabalho e um <b>resumo do que você faz</b>: ajuda a diretoria e o assistente a encaminhar cada assunto para a pessoa certa.'])),
   contatos: ()=>secM('Contatos da SUBR', itens(['A agenda de toda a SUBR: o nível central por setor, com a chefia em destaque, e as 28 regionais, com o dirigente e as coordenações.', 'Busque por nome, setor, regional ou ramal (atalho: tecla <b>/</b>).', 'Em cada contato: copiar o e-mail, <b>chamar no Teams</b> ou escrever e-mail.', 'Viu algo errado? Avise o suporte.'])),
@@ -2164,7 +2164,7 @@ const MANUAIS = {
     secM('Planner, relatórios e passagem', itens(['O <b>Planner da coordenação</b> funciona como o da SIR, com Novidades e modo reunião.', '<b>Relatórios e boletins</b> da coordenação em Word e Excel.', '<b>Pacote de passagem</b> para quem sai ou chega.'])),
     MC.dia(), MC.sino(), MC.contatos(), MC.assist(), MC.perfil(), MC.lgpd(), MC.ajuda()]},
   equipe: {titulo:'Equipe', resumo:'Para manter as suas entregas em dia e registrar como o trabalho é feito.', corpo:()=>[
-    secM('Por onde começar', passos(['Recebeu senha provisória? No primeiro acesso, o portal pede para você criar a sua.', 'Abra <b>Meu perfil</b> (clique na sua foto) e escreva um resumo do que você faz.', 'Veja <b>Meu dia</b>: o que vence, o que mudou e onde você foi marcada(o).', 'Entre na sua coordenação, pelo menu, e confira as entregas em que você está.'])),
+    secM('Por onde começar', passos(['Recebeu senha provisória? No primeiro acesso, o portal pede para você criar a sua.', 'Abra <b>Meu perfil</b> (clique na sua foto) e escreva um resumo do que você faz.', 'Veja <b>Meu dia</b>: o que vence, o que mudou e onde você foi marcado(a).', 'Entre na sua coordenação, pelo menu, e confira as entregas em que você está.'])),
     secM('Cards do Planner', itens(['Se o subsecretário marcou você num card do Planner, ou a coordenação colocou você num card pelo portal, a atividade aparece em <b>Meu dia › Minhas tarefas</b>, com aviso no sininho.', 'Atualize <b>no portal</b>, não no Planner: a superintendência lê e responde ao subsecretário.', 'Título, prazo e checklist vêm do Planner e só mudam lá.'])),
     secM('Atualizar uma entrega', passos(['Clique na entrega.', 'Escreva o que andou, ou toque em <b>Falar</b> e conte. Dá para marcar alguém com <b>@</b>.', 'Ajuste o <b>status</b> (não iniciado, em andamento, concluído) e o prazo, se combinado.', 'Travou? Descreva em <b>Impedimento</b>. A coordenação e a direção veem em destaque.', 'Terminou? Peça <b>validação</b>: a coordenação confere e conclui.'])),
     secM('Mini tarefas', itens(['Dentro da entrega, crie a lista do que falta fazer (Enter adiciona).', 'Marque cada uma quando terminar. O percentual da entrega anda sozinho.', 'Em card do Planner, as mini tarefas são o checklist de lá.'])),
@@ -3843,8 +3843,8 @@ async function sincronizarAgenda(mostrarAjuda){
 }
 function modalAgendaBloqueada(){
   modal(`<div class="modal-h"><div><div class="eyebrow">Link guardado</div><h2>A agenda não veio direto pelo navegador</h2></div>${xBtn}</div>
-    <div class="prose"><p>Seu link ficou salvo, mas o Outlook e o Google não deixam uma página web baixar a agenda direto: só um servidor consegue. Na versão final, quem lê o link é o robô dos lembretes (Apps Script), toda manhã, e aí funciona sozinho.</p>
-    <p><b>Para ver sua agenda aqui agora, no protótipo:</b></p>
+    <div class="prose"><p>Seu link ficou salvo, mas o Outlook e o Google não deixam uma página web baixar a agenda direto: só um servidor consegue. Quem lê o link é o robô do portal, toda manhã, e aí a agenda aparece sozinha.</p>
+    <p><b>Para ver sua agenda aqui agora:</b></p>
     <ol><li>Abra o seu link da agenda numa aba nova. O navegador baixa um arquivo <b>calendar.ics</b>.</li><li>Volte aqui e clique em <b>Testar com um arquivo .ics</b>, escolhendo esse arquivo.</li></ol>
     <p class="note">Os compromissos dos próximos 30 dias aparecem em Meu dia e no assistente.</p></div>
     <div class="actions"><button type="button" class="btn" data-act="fechar">Entendi</button><button type="button" class="btn primary" data-act="ics-abrir-link">Abrir meu link agora</button></div>`);
@@ -3903,7 +3903,7 @@ function viewMeuDia(){
       <div class="painel-rodape"><button class="btn small" data-act="lembrete-previa">Ver como fica</button><button class="btn small ${lem.ativo?'':'primary'}" data-act="lembrete-config">${lem.ativo?'Ajustar':'Ligar lembretes'}</button></div></section>
   </div>
   ${(()=>{ const minhas = DB.entregas.filter(e=>e.status!=='concluida' && atribuidosDe(e.id).includes(eu.id)).sort((a,b)=>(a.prazo||'9999').localeCompare(b.prazo||'9999'));
-    return minhas.length ? `<section class="panel"><div class="panel-h"><h2>Minhas tarefas</h2><span class="num">${minhas.length} em aberto</span></div><div class="rows">${minhas.slice(0,25).map(e=>`<button class="row" data-act="abrir" data-id="${e.id}" style="--cc:${corDe(e.unidade_id)}"><span class="bar6"></span><span><span class="t">${esc(e.titulo)}</span><span class="s" style="display:block">${esc(U(e.unidade_id)?.sigla||'')}${e.planner_id?' · Planner':''}${e.planner_id && !doPlanner(e.id, eu.id)?' · você foi colocada(o) pela coordenação, só no portal':''}</span></span><span class="pill ${e.prazo && e.prazo<hoje?'crit':'muted'}">${e.prazo?fmtCurto(e.prazo):'Sem prazo'}</span></button>`).join('')}</div></section>` : ''; })()}
+    return minhas.length ? `<section class="panel"><div class="panel-h"><h2>Minhas tarefas</h2><span class="num">${minhas.length} em aberto</span></div><div class="rows">${minhas.slice(0,25).map(e=>`<button class="row" data-act="abrir" data-id="${e.id}" style="--cc:${corDe(e.unidade_id)}"><span class="bar6"></span><span><span class="t">${esc(e.titulo)}</span><span class="s" style="display:block">${esc(U(e.unidade_id)?.sigla||'')}${e.planner_id?' · Planner':''}${e.planner_id && !doPlanner(e.id, eu.id)?' · você foi colocado(a) pela coordenação, só no portal':''}</span></span><span class="pill ${e.prazo && e.prazo<hoje?'crit':'muted'}">${e.prazo?fmtCurto(e.prazo):'Sem prazo'}</span></button>`).join('')}</div></section>` : ''; })()}
   <section class="panel"><div class="panel-h"><h2>Próximos dias</h2><span class="num">${fmtCurto(ICS.mais(hoje,1))} a ${fmtCurto(ICS.mais(hoje,6))}</span></div>
     <div class="semana">${semana.map(o=>{ const fds = [0,6].includes(new Date(o.x+'T12:00:00').getDay());
       return `<div class="sem-dia${fds?' fds':''}"><div class="sem-cab"><b>${cap(diaSemana(o.x))}</b><span class="num">${fmtCurto(o.x)}</span></div>
@@ -3912,7 +3912,7 @@ function viewMeuDia(){
     <p class="note">Com o link iCal da sua agenda, o robô dos lembretes lê seus compromissos sozinho toda manhã. Você cola o link em <b>Ajustar lembretes</b>. Só você e o robô veem esse link.</p>
     <div class="doc-lista"><div class="doc-item"><div><h3>No Outlook</h3></div><div class="doc-corpo"><ol><li>Abra o Outlook na web e vá em Configurações › Calendário › Calendários compartilhados.</li><li>Em <b>Publicar um calendário</b>, escolha o calendário e a opção que mostra títulos e locais.</li><li>Clique em Publicar e copie o <b>link ICS</b>.</li><li>Se a opção não aparecer, a TI da SES desligou a publicação. Peça a liberação ou use os compromissos do portal.</li></ol></div><div class="doc-acoes"></div></div>
     <div class="doc-item"><div><h3>No Google Agenda</h3></div><div class="doc-corpo"><ol><li>No Google Agenda, abra Configurações e escolha a sua agenda.</li><li>Em <b>Integrar agenda</b>, copie o <b>Endereço secreto no formato iCal</b>.</li></ol></div><div class="doc-acoes"></div></div>
-    <div class="doc-item"><div><h3>Testar agora</h3></div><div class="doc-corpo"><p>O navegador pode ser bloqueado pelo Outlook ou pelo Google; na versão final o robô lê sozinho. Para ver agora, abra o seu link (ele baixa um arquivo .ics) e traga o arquivo aqui.</p></div>
+    <div class="doc-item"><div><h3>Testar agora</h3></div><div class="doc-corpo"><p>O navegador pode ser bloqueado pelo Outlook ou pelo Google; o robô do portal lê sozinho toda manhã. Para ver agora, abra o seu link (ele baixa um arquivo .ics) e traga o arquivo aqui.</p></div>
       <div class="doc-acoes">${fonte&&fonte.url?'<button class="btn small" data-act="ics-sync">Atualizar agora</button>':''}<label class="btn small" for="ics-arq">Trazer arquivo .ics<input type="file" id="ics-arq" accept=".ics,text/calendar" data-act="ics-arq" hidden></label></div></div></div></section>`;
 }
 
@@ -3950,9 +3950,9 @@ function modalLembrete(){
 }
 function modalPreviaLembrete(){
   const eu = EU(), {texto} = montarLembrete(eu, hojeISO()), lem = lembreteDe(eu);
-  modal(`<div class="modal-h"><div><div class="eyebrow">Prévia de hoje</div><h2>Lembrete no WhatsApp</h2><p class="note">${lem.ativo?`Chega sozinho às ${esc(lem.horario)} pelo número oficial do Portal, na versão final.`:'Os lembretes estão desligados. Esta é só uma prévia.'}</p></div>${xBtn}</div>
+  modal(`<div class="modal-h"><div><div class="eyebrow">Prévia de hoje</div><h2>Lembrete no WhatsApp</h2><p class="note">${lem.ativo?`Chega sozinho às ${esc(lem.horario)} pelo número oficial do Portal.`:'Os lembretes estão desligados. Esta é só uma prévia.'}</p></div>${xBtn}</div>
     <div class="wa-tela"><div class="wa-bolha">${esc(texto).replace(/\n/g,'<br>')}<span class="wa-hora num">${esc(lem.horario)}</span></div></div>
-    <p class="note">No protótipo dá para mandar a prévia para você mesma(o) pelo seu WhatsApp e ver como fica no celular.</p>
+    <p class="note">Dá para mandar a prévia para você mesmo(a) pelo seu WhatsApp e ver como fica no celular.</p>
     <div class="actions"><button type="button" class="btn" data-act="copiar-texto" data-v="lembrete">Copiar</button><button type="button" class="btn primary" data-act="lembrete-teste">Mandar para mim no WhatsApp</button></div>`);
 }
 
@@ -4432,8 +4432,8 @@ function registrarPauta(eid){
 function modalImportarPainel(){
   modal(`<div class="modal-h"><div><div class="eyebrow">Planner da SIR</div><h2>Importar Painel SIR (.xlsx)</h2></div>${xBtn}</div>
     <div class="prose"><p>Traz para o portal todas as demandas da aba <b>Pauta</b> (e o <b>Histórico</b>, se houver). O ID do card do Planner liga cada demanda ao seu card, então importar de novo só atualiza.</p>
-    <p class="lgpd-line">Os dados ficam só neste navegador no protótipo. O "último comentário" e os "entraves" podem ter dados de pacientes: aparecem só para a superintendência e nunca vão para a IA.</p></div>
-    <label class="check-linha"><input type="checkbox" id="pz-tirar-ex" checked><span>Tirar as demandas que não vieram do Planner (as de exemplo do protótipo)</span></label>
+    <p class="lgpd-line">${NUVEM.on?'':'Os dados ficam só neste navegador no protótipo. '}O "último comentário" e os "entraves" podem ter dados de pacientes: aparecem só para a superintendência e nunca vão para a IA.</p></div>
+    <label class="check-linha"><input type="checkbox" id="pz-tirar-ex" checked><span>Tirar as demandas que não vieram do Planner${NUVEM.on?'':' (as de exemplo do protótipo)'}</span></label>
     <div class="actions"><button type="button" class="btn" data-act="fechar">Cancelar</button><label class="btn primary" for="pz-arq">Escolher a planilha<input type="file" id="pz-arq" accept=".xlsx" data-act="pz-arq" hidden></label></div>`);
 }
 const xlData = (v)=>{ if(!v) return ''; if(v instanceof Date) return iso(new Date(v.getTime() + 12*3600e3)); const s = String(v).trim(); let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/); if(m) return m[0]; m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m ? `${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}` : ''; };
@@ -6512,7 +6512,7 @@ async function enviarChat(texto){
       const r = await SAMPLE(turns, {cache:false, modelTier:'quick', signal:CHAT.ctl.signal, onText:({text})=>{ resp.content=text; renderChat(); }});
       resp.content = r.text;
     } else {
-      resp.content = 'A IA não está disponível nesta tela. Na versão final, este chat conversa com o agente do n8n, que lê o banco do portal.'; resp.erro = true;
+      resp.content = 'O Assistente ainda não está ligado neste portal. Fale com a administração do portal.'; resp.erro = true;
     }
   }catch(e){
     resp.content = (e && e.text) || (e && e.code==='not_granted' ? 'Sem autorização para usar a IA aqui.' : e && e.code==='rate_limited' ? 'Muitos pedidos seguidos. Tente de novo em instantes.' : 'Não consegui responder agora. Tente de novo.');
@@ -6805,8 +6805,7 @@ function renderNotif(){
   pop.innerHTML = `<div class="notif-h"><b>Notificações</b>${l.some(x=>x.lida!=='SIM')?'<button class="mini" data-act="notif-todas">Marcar todas como lidas</button>':''}</div>
     ${l.length ? l.map(x=>`<button class="notif-item ${x.lida!=='SIM'?'nova':''}" data-act="notif-abrir" data-v="${x.id}">
       <span class="nt">${avatar(DB.usuarios.find(y=>y.id===x.autor_id), 18)} ${TIPO_NOT[x.tipo]||'Aviso'}</span><span class="tx">${esc(x.texto)}</span><small>${fmt(x.data_hora.slice(0,10))} ${x.data_hora.slice(11)}</small></button>`).join('')
-      : '<p class="note" style="padding:12px 14px">Nenhuma notificação.</p>'}
-    <p class="lgpd-line" style="padding:8px 14px">Na versão final, os avisos também chegam por e-mail ou Teams.</p>`;
+      : '<p class="note" style="padding:12px 14px">Nenhuma notificação.</p>'}`;
 }
 
 /* ---------- Menções com @ ---------- */
@@ -7226,7 +7225,7 @@ document.addEventListener('click', (ev)=>{
   if(a==='nc-abrir'){ AG.ncAbertos.has(v) ? AG.ncAbertos.delete(v) : AG.ncAbertos.add(v); const y = window.scrollY; render(); window.scrollTo(0,y); return; }
   if(a==='nc-todos'){ const un = unidadesNC(agSubr().filter(c=>c.nivel==='central')); AG.ncAbertos = v==='1' ? new Set(Object.keys(un)) : new Set(); const y = window.scrollY; render(); window.scrollTo(0,y); return; }
   if(a==='nc-ir'){ const c = document.getElementById('nc-'+v); if(c){ c.scrollIntoView({behavior:'smooth', block:'start'}); c.classList.add('destaque'); setTimeout(()=>c.classList.remove('destaque'), 1600); } return; }
-  if(a==='ag-chefia'){ if(!ehAdmin()) return; const c = DB.agenda.find(x=>x.id===v); if(c){ c.chefia = ehChefiaNC(c) ? 'NÃO' : 'SIM'; c.editado = 'SIM'; salvar(); const y = window.scrollY; render(); window.scrollTo(0,y); if(el.dataset.s) modalSetorNC(el.dataset.s); toast(`${c.nome.split(' ')[0]} ${c.chefia==='SIM'?'marcada(o) como chefia':'sem a marca de chefia'}`); } return; }
+  if(a==='ag-chefia'){ if(!ehAdmin()) return; const c = DB.agenda.find(x=>x.id===v); if(c){ c.chefia = ehChefiaNC(c) ? 'NÃO' : 'SIM'; c.editado = 'SIM'; salvar(); const y = window.scrollY; render(); window.scrollTo(0,y); if(el.dataset.s) modalSetorNC(el.dataset.s); toast(`${c.nome.split(' ')[0]} ${c.chefia==='SIM'?'marcado(a) como chefia':'sem a marca de chefia'}`); } return; }
   if(a==='nc-setor'){ modalSetorNC(v); return; }
   if(a==='ag-editar'){ modalContatoAg(v); return; }
   if(a==='ag-novo'){ const n = el.dataset.n; modalContatoAg(null, n==='central' ? {nivel:'central', sig:v||''} : {nivel:'regional', k:v, sigla:'AGRE'}); return; }
