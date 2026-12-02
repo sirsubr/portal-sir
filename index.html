@@ -1530,6 +1530,14 @@ body.sem-sessao #chat-btn, body.sem-sessao .chat-fab, body.sem-sessao .chat{disp
 .pl-det-notas summary{cursor:pointer;font-size:12.5px;font-weight:600}
 .pl-det-notas p{margin:8px 0 0;font-size:13.5px;line-height:1.5;overflow-wrap:anywhere}
 .pl-det-an{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;font-size:13.5px;overflow-wrap:anywhere}
+.ics-form{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;margin:4px 0 14px}
+.ics-form .field{flex:1 1 380px;min-width:0}
+.ics-acoes{display:flex;flex-wrap:wrap;gap:8px}
+.ac-lista{display:flex;flex-direction:column;gap:2px;max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:var(--radius);padding:8px 12px}
+.ac-linha{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
+.ac-linha:last-child{border-bottom:0}
+.ac-linha small{display:block}
+.adm-us-acoes{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -1570,7 +1578,7 @@ const CONFIG = {
   falaGabinete: ['Luiz'],
   org: 'SES-MG',
   // URL /exec do Apps Script drive-anexos.gs. Vazia no protótipo: os anexos ficam no navegador.
-  driveUrl: 'https://script.google.com/macros/s/AKfycbz9VNwWFI3BFRvErurk2Qvsyd6TmUjJxozHLgVG2o7zyh_k9EEQlaW6okv4kHF5SHHH/exec',
+  driveUrl: '',
   // Esqueci a senha pelo Apps Script (e-mail com o visual do portal, saindo do Gmail). Se falhar, vai o e-mail do Firebase.
   senhaPeloScript: true,
   chave: 'portal-dmps-v14',
@@ -1587,7 +1595,7 @@ const CONFIG = {
   firebaseEmulador: false,
   producao: true,
   // Quem atende dúvidas e pedidos de acesso (aparece na tela de entrada e no manual)
-  suporte: {nome:'Fabiana · Administração do portal', email:'sirsubr@gmail.com', teams:'fabiana.santos@saude.mg.gov.br'},  /* teams: e-mail institucional para o chat do Teams (vazio = sem o botão) */
+  suporte: {nome:'Fabiana · Administração do portal', email:'sirsubr@gmail.com', teams:''},  /* teams: e-mail institucional para o chat do Teams (vazio = sem o botão) */
   /* Canal oficial do Encarregado pelo tratamento de dados da SES-MG (lista do estado em mg.gov.br/lgpd). Sem nome: só o e-mail institucional. */
   dpo: {nome:'', email:'encarregadodedados@saude.mg.gov.br'},
   // Volta ao Planner: 'manual' = a SIR copia a resposta e cola no card (sem e-mail); 'robo' = o robô manda pelo Power Automate
@@ -1677,6 +1685,8 @@ async function abrirNuvem(eu){
   if(!U(CONFIG.raiz) && eu.papel!=='admin'){ telaLogin('erro', 'O portal ainda está sendo configurado. Tente mais tarde.'); return; }
   document.body.classList.remove('sem-sessao'); $('#tela-login')?.remove();
   denormalizar(); render(); montarChat();
+  /* agenda do Outlook ou do Google: lê uma vez por dia, quando a pessoa entra */
+  { const fo = fonteDe(eu.id); if(fo && fo.url && String(fo.lido_em||'').slice(0,10)!==hojeISO()) setTimeout(()=>sincronizarAgenda('silencio'), 3000); }
 }
 /* Um ouvinte do Firestore: consulta ou documento. Cada um guarda o que trouxe em NUVEM.mapas[chave]. */
 function ouvir(c, ref, chave){
@@ -2028,16 +2038,35 @@ function textoAcesso(senha){
   const link = location.href.split('#')[0];
   return `Olá!\n\nVocê já tem acesso ao Portal SIR, onde ficam as entregas da sua coordenação.\n\n1. Abra ${link}\n2. Entre com o seu e-mail institucional e a senha provisória: ${senha || '[escreva aqui a senha provisória]'}\n3. O portal vai pedir para você criar a sua senha. A provisória deixa de valer.\n\nO manual está na própria tela de entrada. Não repasse esta senha.`;
 }
+/* Mensagem de acesso: a senha provisória não fica guardada; quem cria digita de novo aqui para montar o texto.
+   Dá para mandar para todos de uma vez (cópia oculta, em lotes que o Outlook aguenta) ou para cada pessoa. */
 function modalMensagemAcesso(ok, falhou, senha){
-  const mails = ok.map(p=>p.email), txt = textoAcesso(senha);
-  modal(`<div class="modal-h"><div><div class="eyebrow">Acessos</div><h2>${ok.length ? (ok.length===1?'1 acesso criado':`${ok.length} acessos criados`) : 'Mensagem para mandar'}</h2></div>${xBtn}</div>
-    ${ok.length?`<p>${ok.map(p=>`${esc(p.nome_completo)} <small class="note">(${esc(U(p.unidade_id)?.sigla||'')} · ${esc(PAPEL[p.papel])})</small>`).join('<br>')}</p>`:''}
+  const pend = ok.length ? ok : DB.usuarios.filter(u=>ativoU(u) && u.trocar_senha==='SIM' && u.email && u.papel!=='admin');
+  const pessoas = pend.slice().sort((a,b)=>(U(a.unidade_id)?.sigla||'').localeCompare(U(b.unidade_id)?.sigla||'') || String(a.nome_completo||a.nome).localeCompare(String(b.nome_completo||b.nome)));
+  UI.acMsg = {emails: pessoas.map(p=>p.email)};
+  modal(`<div class="modal-h"><div><div class="eyebrow">Acessos</div><h2>${ok.length ? (ok.length===1?'1 acesso criado':`${ok.length} acessos criados`) : 'Mensagem para mandar'}</h2>${ok.length?'':`<p class="note">${pessoas.length} ${pessoas.length===1?'pessoa ainda não fez':'pessoas ainda não fizeram'} o primeiro acesso.</p>`}</div>${xBtn}</div>
     ${falhou.length?`<div class="ac-falhas"><b>Não criados</b><ul>${falhou.map(([p,m])=>`<li>${esc(p.nome_completo)} · ${esc(p.email)}: ${esc(m)}</li>`).join('')}</ul></div>`:''}
-    <label class="field" for="ac-txt">Mensagem para mandar<textarea id="ac-txt" rows="10" readonly>${esc(txt)}</textarea></label>
-    <p class="note">Mande para cada pessoa (e-mail ou chat individual), não em grupo. Em "Pessoas e acessos" você vê quem ainda não fez o primeiro acesso.</p>
-    <div class="actions"><button class="btn" data-act="ac-copiar">Copiar mensagem</button>${mails.length?`<a class="btn" href="mailto:?bcc=${encodeURIComponent(mails.join(','))}&subject=${encodeURIComponent('Seu acesso ao Portal SIR')}&body=${encodeURIComponent(txt)}">Abrir e-mail (cópia oculta para ${mails.length})</a>`:''}<button class="btn primary" data-act="fechar">Pronto</button></div>`);
+    <label class="field" for="ac-senha">Senha provisória que você usou ao criar os acessos<input id="ac-senha" type="text" autocomplete="off" spellcheck="false" value="${esc(senha||'')}" placeholder="a mesma senha que você digitou em Criar acessos"></label>
+    <label class="field" for="ac-txt">Mensagem<textarea id="ac-txt" rows="9">${esc(textoAcesso(senha))}</textarea></label>
+    <div class="actions" style="justify-content:flex-start"><button class="btn" data-act="ac-copiar">Copiar mensagem</button>${pessoas.length?`<button class="btn primary" data-act="ac-mail" data-v="todos">Enviar para todos (cópia oculta)</button><button class="btn" data-act="ac-copiar-mails">Copiar os e-mails</button>`:''}</div>
+    <p class="note">O e-mail abre no seu Outlook com todos em <b>Cco</b>: ninguém vê o endereço dos outros. Se forem muitos, abre em mais de um e-mail.</p>
+    ${pessoas.length?`<div class="ac-lista"><div class="org-rotulo">Ou mande para cada pessoa</div>${pessoas.map(p=>`<div class="ac-linha"><span><b>${esc(p.nome_completo||p.nome)}</b> <small class="note">${esc(U(p.unidade_id)?.sigla||'')} · ${esc(p.email)}</small></span><button class="btn small" data-act="ac-mail" data-v="${esc(p.email)}">Enviar</button></div>`).join('')}</div>`:'<p class="note">Todo mundo já fez o primeiro acesso.</p>'}
+    <div class="actions"><button class="btn primary" data-act="fechar">Pronto</button></div>`);
 }
-
+function abrirEmailAcesso(alvo){
+  const txt = $('#ac-txt')?.value || '', assunto = 'Seu acesso ao Portal SIR';
+  if(/\[escreva aqui a senha provisória\]/.test(txt)){ toast('Escreva a senha provisória antes de enviar.'); $('#ac-senha')?.focus(); return; }
+  const corpo = encodeURIComponent(txt), base = `&subject=${encodeURIComponent(assunto)}&body=${corpo}`;
+  if(alvo!=='todos'){ location.href = `mailto:${encodeURIComponent(alvo)}?subject=${encodeURIComponent(assunto)}&body=${corpo}`; return; }
+  /* o Outlook corta endereços mailto muito longos: divide em lotes */
+  const mails = (UI.acMsg&&UI.acMsg.emails)||[], lotes = []; let l = [];
+  mails.forEach(m=>{ const t = `mailto:?bcc=${encodeURIComponent([...l, m].join(';'))}${base}`; if(l.length && t.length > 1900){ lotes.push(l); l = [m]; } else l.push(m); });
+  if(l.length) lotes.push(l);
+  if(lotes.length===1){ location.href = `mailto:?bcc=${encodeURIComponent(lotes[0].join(';'))}${base}`; return; }
+  modal(`<div class="modal-h"><div><div class="eyebrow">Acessos</div><h2>Enviar em ${lotes.length} e-mails</h2><p class="note">São muitos endereços para um e-mail só. Clique em cada lote; cada um abre um e-mail com as pessoas em cópia oculta.</p></div>${xBtn}</div>
+    <div class="ac-lista">${lotes.map((x,i)=>`<div class="ac-linha"><span><b>Lote ${i+1}</b> <small class="note">${x.length} pessoas</small></span><a class="btn small primary" href="mailto:?bcc=${encodeURIComponent(x.join(';'))}${base}">Abrir e-mail</a></div>`).join('')}</div>
+    <div class="actions"><button class="btn" data-act="ac-msg">Voltar</button><button class="btn primary" data-act="fechar">Pronto</button></div>`);
+}
 /* ---------- Pedidos de acesso (administração) ---------- */
 function blocoPedidosAdm(){
   const l = (DB.solicitacoes||[]).slice().sort((a,b)=>String(b.criado_em).localeCompare(String(a.criado_em)));
@@ -2509,7 +2538,7 @@ function viewAdmin(){
       <div class="toolbar"><button class="btn" data-act="reset">Apagar tudo e recomeçar</button></div></section>
   </div>
   <section class="panel adm-us"><div class="panel-h"><h2>Pessoas e acessos <span class="note num">${DB.usuarios.filter(ativoU).length} ativas</span></h2>
-      <select data-act="adm-fpapel" aria-label="Filtrar por perfil"><option value="">Todos os perfis</option>${Object.entries(PAPEL).map(([k,t])=>`<option value="${k}" ${ADM.fPapel===k?'selected':''}>${t}</option>`).join('')}</select></div>
+      <span class="adm-us-acoes">${DB.usuarios.some(u=>ativoU(u) && u.trocar_senha==='SIM' && u.papel!=='admin')?'<button class="btn small" data-act="ac-msg">Enviar acesso por e-mail</button>':''}<select data-act="adm-fpapel" aria-label="Filtrar por perfil"><option value="">Todos os perfis</option>${Object.entries(PAPEL).map(([k,t])=>`<option value="${k}" ${ADM.fPapel===k?'selected':''}>${t}</option>`).join('')}</select></span></div>
     <p class="note">Aqui você corrige o perfil e desliga quem saiu. Desligar não apaga nada: o histórico continua.</p>
     <div class="table-scroll"><table class="adm-tab"><thead><tr><th>Pessoa</th><th>Unidade</th><th>Perfil</th><th>Primeiro acesso</th><th>Ativa</th></tr></thead><tbody>
     ${us.map(u=>{ const trava = u.id===EU().id || (u.papel==='admin' && nAdm<=1);
@@ -3830,22 +3859,26 @@ function importarICS(texto, origem){
 }
 /* Tenta ler o link direto do navegador. Outlook e Google costumam bloquear (CORS):
    aí só o robô dos lembretes (Apps Script) consegue ler, na versão final. */
-async function sincronizarAgenda(mostrarAjuda){
+/* Lê a agenda pelo link. O Outlook e o Google não deixam a página baixar direto; aí o pedido passa pelo
+   Apps Script dos anexos, que lê o link guardado da própria pessoa (com o login dela) e devolve o .ics. */
+async function sincronizarAgenda(modo){
   const fo = fonteDe(EU().id); if(!fo || !fo.url) return;
-  toast('Tentando ler a sua agenda…');
-  try{
-    const ctl = new AbortController(), t = setTimeout(()=>ctl.abort(), 9000);
-    const r = await fetch(fo.url, {signal:ctl.signal, cache:'no-store'}); clearTimeout(t);
-    const txt = r.ok ? await r.text() : '';
-    if(!/BEGIN:VCALENDAR/.test(txt)) throw new Error('sem ics');
-    const n = importarICS(txt, 'ics'); toast(`Agenda atualizada: ${Math.max(n,0)} compromisso${n===1?'':'s'} nos próximos 30 dias`);
-  }catch(e){ if(mostrarAjuda) modalAgendaBloqueada(); else toast('O navegador não conseguiu ler o link. Veja Atualizar agora.'); }
+  const silencio = modo==='silencio'; if(!silencio) toast('Lendo a sua agenda…');
+  let txt = '';
+  try{ const ctl = new AbortController(), t = setTimeout(()=>ctl.abort(), 8000);
+    const r = await fetch(fo.url, {signal:ctl.signal, cache:'no-store'}); clearTimeout(t); txt = r.ok ? await r.text() : ''; }catch(e){ txt = ''; }
+  if(!/BEGIN:VCALENDAR/.test(txt) && NUVEM.on && CONFIG.driveUrl){
+    try{ const j = await ARQ_DRIVE.chamar({acao:'ics'}); txt = j.ics || ''; }catch(e){ console.warn('Agenda pelo Apps Script:', e.message||e); txt = ''; }
+  }
+  if(!/BEGIN:VCALENDAR/.test(txt)){ if(silencio) return; if(modo==='ajuda') modalAgendaBloqueada(); else toast('Não consegui ler a agenda agora. Confira o link ou tente mais tarde.'); return; }
+  const n = importarICS(txt, 'ics'); fo.lido_em = agoraStr(); salvar(); render();
+  if(!silencio) toast(`Agenda atualizada: ${Math.max(n,0)} compromisso${n===1?'':'s'} nos próximos 30 dias`);
 }
 function modalAgendaBloqueada(){
   modal(`<div class="modal-h"><div><div class="eyebrow">Link guardado</div><h2>A agenda não veio direto pelo navegador</h2></div>${xBtn}</div>
-    <div class="prose"><p>Seu link ficou salvo, mas o Outlook e o Google não deixam uma página web baixar a agenda direto: só um servidor consegue. Quem lê o link é o robô do portal, toda manhã, e aí a agenda aparece sozinha.</p>
+    <div class="prose"><p>Seu link ficou salvo, mas não consegui ler a agenda por ele. Confira se copiou o link inteiro (o do Outlook termina em <b>calendar.ics</b>) e se a agenda está publicada.</p>
     <p><b>Para ver sua agenda aqui agora:</b></p>
-    <ol><li>Abra o seu link da agenda numa aba nova. O navegador baixa um arquivo <b>calendar.ics</b>.</li><li>Volte aqui e clique em <b>Testar com um arquivo .ics</b>, escolhendo esse arquivo.</li></ol>
+    <ol><li>Abra o seu link da agenda numa aba nova. O navegador baixa um arquivo <b>calendar.ics</b>.</li><li>Volte aqui e clique em <b>Trazer arquivo .ics</b>, escolhendo esse arquivo.</li></ol>
     <p class="note">Os compromissos dos próximos 30 dias aparecem em Meu dia e no assistente.</p></div>
     <div class="actions"><button type="button" class="btn" data-act="fechar">Entendi</button><button type="button" class="btn primary" data-act="ics-abrir-link">Abrir meu link agora</button></div>`);
 }
@@ -3909,11 +3942,13 @@ function viewMeuDia(){
       return `<div class="sem-dia${fds?' fds':''}"><div class="sem-cab"><b>${cap(diaSemana(o.x))}</b><span class="num">${fmtCurto(o.x)}</span></div>
         ${o.cs.length ? o.cs.map(c=>`<${c.origem==='portal'?`button data-act="compromisso" data-v="${c.id}"`:'div'} class="sem-item"><span class="num">${esc(c.hora_inicio||'Dia todo')}</span><span>${esc(c.titulo)}</span></${c.origem==='portal'?'button':'div'}>`).join('') : `<span class="sem-livre">${fds?'Fim de semana':'Livre'}</span>`}</div>`; }).join('')}</div></section>
   <section class="panel"><div class="panel-h"><h2>Trazer a agenda do Outlook ou do Google</h2><span>${fonte&&fonte.url?`<span class="pill ok">Link guardado</span>${fonte.lido_em?` <span class="note">lido em ${esc(fonte.lido_em.slice(8,10)+'/'+fonte.lido_em.slice(5,7)+' '+fonte.lido_em.slice(11))}</span>`:''}`:'Opcional'}</span></div>
-    <p class="note">Com o link iCal da sua agenda, o robô dos lembretes lê seus compromissos sozinho toda manhã. Você cola o link em <b>Ajustar lembretes</b>. Só você e o robô veem esse link.</p>
-    <div class="doc-lista"><div class="doc-item"><div><h3>No Outlook</h3></div><div class="doc-corpo"><ol><li>Abra o Outlook na web e vá em Configurações › Calendário › Calendários compartilhados.</li><li>Em <b>Publicar um calendário</b>, escolha o calendário e a opção que mostra títulos e locais.</li><li>Clique em Publicar e copie o <b>link ICS</b>.</li><li>Se a opção não aparecer, a TI da SES desligou a publicação. Peça a liberação ou use os compromissos do portal.</li></ol></div><div class="doc-acoes"></div></div>
-    <div class="doc-item"><div><h3>No Google Agenda</h3></div><div class="doc-corpo"><ol><li>No Google Agenda, abra Configurações e escolha a sua agenda.</li><li>Em <b>Integrar agenda</b>, copie o <b>Endereço secreto no formato iCal</b>.</li></ol></div><div class="doc-acoes"></div></div>
-    <div class="doc-item"><div><h3>Testar agora</h3></div><div class="doc-corpo"><p>O navegador pode ser bloqueado pelo Outlook ou pelo Google; o robô do portal lê sozinho toda manhã. Para ver agora, abra o seu link (ele baixa um arquivo .ics) e traga o arquivo aqui.</p></div>
-      <div class="doc-acoes">${fonte&&fonte.url?'<button class="btn small" data-act="ics-sync">Atualizar agora</button>':''}<label class="btn small" for="ics-arq">Trazer arquivo .ics<input type="file" id="ics-arq" accept=".ics,text/calendar" data-act="ics-arq" hidden></label></div></div></div></section>`;
+    <p class="note">Copie o link iCal da sua agenda e cole aqui embaixo. O portal lê os compromissos dos próximos 30 dias e atualiza sozinho uma vez por dia, quando você entra. Só você vê o link e os compromissos.</p>
+    <form class="ics-form" data-form="ics-link"><label class="field" for="ics-link">Link da agenda (ICS ou iCal)<input type="url" id="ics-link" name="ics" placeholder="https://outlook.office365.com/owa/calendar/.../calendar.ics" value="${esc(fonte&&fonte.url||'')}" autocomplete="off" spellcheck="false"></label>
+      <div class="ics-acoes"><button class="btn small primary">${fonte&&fonte.url?'Salvar e atualizar':'Salvar e trazer a agenda'}</button>${fonte&&fonte.url?'<button type="button" class="btn small" data-act="ics-sync">Atualizar agora</button><button type="button" class="btn small" data-act="ics-tirar">Tirar o link</button>':''}</div></form>
+    <div class="doc-lista"><div class="doc-item"><div><h3>No Outlook</h3></div><div class="doc-corpo"><ol><li>Abra o Outlook na web e vá em Configurações › Calendário › Calendários compartilhados.</li><li>Em <b>Publicar um calendário</b>, escolha o calendário e a opção que mostra títulos e locais.</li><li>Clique em Publicar, copie o <b>link ICS</b> e cole no campo acima.</li><li>Se a opção não aparecer, a TI da SES desligou a publicação. Peça a liberação ou use os compromissos do portal.</li></ol></div><div class="doc-acoes"></div></div>
+    <div class="doc-item"><div><h3>No Google Agenda</h3></div><div class="doc-corpo"><ol><li>No Google Agenda, abra Configurações e escolha a sua agenda.</li><li>Em <b>Integrar agenda</b>, copie o <b>Endereço secreto no formato iCal</b> e cole no campo acima.</li></ol></div><div class="doc-acoes"></div></div>
+    <div class="doc-item"><div><h3>Sem link?</h3></div><div class="doc-corpo"><p>Se a sua agenda não deixa publicar o link, baixe o arquivo <b>.ics</b> e traga aqui. Nesse caso ela não se atualiza sozinha: repita quando quiser.</p></div>
+      <div class="doc-acoes"><label class="btn small" for="ics-arq">Trazer arquivo .ics<input type="file" id="ics-arq" accept=".ics,text/calendar" data-act="ics-arq" hidden></label></div></div></div></section>`;
 }
 
 /* ---------- Compromisso (só a própria pessoa) ---------- */
@@ -7132,7 +7167,8 @@ document.addEventListener('click', (ev)=>{
   if(a==='compromisso') return modalCompromisso(v);
   if(a==='compromisso-apagar'){ const i = DB.compromissos.findIndex(x=>x.id===v && x.usuario_id===EU().id); if(i>=0){ DB.compromissos.splice(i,1); salvar(); fechar(); render(); toast('Compromisso apagado'); } return; }
   if(a==='lembrete-config') return modalLembrete();
-  if(a==='ics-sync') return sincronizarAgenda(true);
+  if(a==='ics-sync') return sincronizarAgenda('ajuda');
+  if(a==='ics-tirar'){ const fo = fonteDe(EU().id); if(fo){ DB.agenda_fontes.splice(DB.agenda_fontes.indexOf(fo), 1); DB.compromissos = DB.compromissos.filter(c=>!(c.usuario_id===EU().id && c.origem==='ics')); salvar(); render(); toast('Link tirado. A agenda do Outlook ou do Google saiu do portal.'); } return; }
   if(a==='ics-abrir-link'){ const fo = fonteDe(EU().id); if(fo) abrirLink(fo.url); return; }
   if(a==='lembrete-previa') return modalPreviaLembrete();
   if(a==='lembrete-teste'){ const eu=EU(); if(!eu.telefone){ toast('Coloque seu telefone em Meu perfil para mandar o teste.'); return; } abrirLink(linkWhats(eu.telefone, montarLembrete(eu, hojeISO()).texto)); return; }
@@ -7218,6 +7254,8 @@ document.addEventListener('click', (ev)=>{
   if(a==='ac-criar'){ modalCriarAcessos(); return; }
   if(a==='ia-adm-atualizar'){ carregarCardIA(true); return; }
   if(a==='ac-msg'){ if(ehAdmin()) modalMensagemAcesso([], [], ''); return; }
+  if(a==='ac-mail'){ if(ehAdmin()) abrirEmailAcesso(v); return; }
+  if(a==='ac-copiar-mails'){ const l = (UI.acMsg&&UI.acMsg.emails)||[]; (navigator.clipboard ? navigator.clipboard.writeText(l.join('; ')) : Promise.reject()).then(()=>toast(`${l.length} e-mails copiados. Cole no campo Cco.`)).catch(()=>toast('Não consegui copiar.')); return; }
   if(a==='ac-copiar'){ const t = $('#ac-txt'); if(t){ (navigator.clipboard ? navigator.clipboard.writeText(t.value) : Promise.reject()).then(()=>toast('Mensagem copiada')).catch(()=>{ t.select(); document.execCommand('copy'); toast('Mensagem copiada'); }); } return; }
   if(a==='ac-todos'){ document.querySelectorAll('.ac-tab input[name=sel]').forEach(c=>{ c.checked = el.checked; }); return; }
   if(a==='man-imprimir'){ window.print(); return; }
@@ -7432,6 +7470,7 @@ document.addEventListener('change', (ev)=>{
 document.addEventListener('input', (ev)=>{
   const t = ev.target, ds = t.dataset;
   if(ds.act==='busca') filtrarBusca(t.value);
+  if(t.id==='ac-senha'){ const x = $('#ac-txt'); if(x) x.value = textoAcesso(t.value.trim()); }
   if(t.id==='kag-q'){ const r = $('#kag-res'); if(r) r.innerHTML = resultadosKag(t.value); }
   if(t.id==='reu-texto'){ REU.texto = t.value; clearTimeout(REU.tG); REU.tG = setTimeout(()=>{ guardarReu(); atualizarRoteiro(); }, 400); }
   if(ds.act==='ag-q'){ AG.q = t.value; clearTimeout(AG.t); AG.t = setTimeout(()=>{ render(); const i = $('#ag-q'); if(i){ i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 220); }
@@ -7560,6 +7599,13 @@ document.addEventListener('submit', (ev)=>{
     else DB.compromissos.push({id:novoId('cp'), usuario_id:EU().id, origem:'portal', ...dados});
     salvar(); fechar(); render(); toast('Compromisso salvo');
   }
+  if(tipo==='ics-link'){
+    const eu = EU(), ics = (fd.ics||'').trim().replace(/^webcal:\/\//i,'https://');
+    if(!/^https:\/\/\S+$/i.test(ics)){ toast('Cole o link completo, começando com https:// (ou webcal://).'); return; }
+    const fo = fonteDe(eu.id);
+    if(fo) Object.assign(fo, {url:ics, atualizado_em:hojeISO()}); else DB.agenda_fontes.push({id:eu.id, usuario_id:eu.id, tipo:'ics', url:ics, atualizado_em:hojeISO()});
+    salvar(); (NUVEM.on ? (clearTimeout(NUVEM.t), enviarMudancas()) : Promise.resolve()).then(()=>sincronizarAgenda('ajuda')); return;
+  }
   if(tipo==='lembrete'){
     const eu = EU(), antes = lembreteDe(eu), ativo = !!fd.ativo, tel = (fd.telefone||'').trim(), itens = new FormData(f).getAll('itens');
     let ics = (fd.ics||'').trim().replace(/^webcal:\/\//i,'https://');
@@ -7573,7 +7619,7 @@ document.addEventListener('submit', (ev)=>{
     if(ics){ if(fo) Object.assign(fo, {url:ics, atualizado_em:hojeISO()}); else DB.agenda_fontes.push({id:eu.id, usuario_id:eu.id, tipo:'ics', url:ics, atualizado_em:hojeISO()}); }
     else if(fo) DB.agenda_fontes.splice(DB.agenda_fontes.indexOf(fo), 1);
     salvar(); fechar(); render(); toast(ativo ? (antes.ativo ? 'Lembretes ajustados' : `Lembretes ligados: todo ${fd.dias==='uteis'?'dia útil':'dia'} às ${fd.horario}`) : (antes.ativo ? 'Lembretes desligados' : 'Preferências salvas'));
-    if(linkNovo) setTimeout(()=>sincronizarAgenda(true), 400);
+    if(linkNovo) setTimeout(()=>sincronizarAgenda('ajuda'), 1200);
   }
   if(tipo==='perfil'){
     const uid = f.dataset.u, u = DB.usuarios.find(x=>x.id===uid); if(!u || !podeTrocarFoto(uid)){ toast('Só a própria pessoa, a coordenação dela ou a diretora mudam este perfil.'); return; }
