@@ -1804,7 +1804,7 @@ function telaLogin(modo, msg, extra){
     corpo = `<form class="lg-form" data-form="lg-pedir" novalidate>
       <h2>Pedir acesso</h2><p class="note">Para quem chegou agora. Quem já está nas coordenações recebe o acesso pronto, com senha provisória. Escolha a coordenação em que você está: depois de liberado, ela já pode passar entregas para você.</p>
       <div class="lg-duas"><label class="field" for="lp-nomec">Nome completo<input type="text" id="lp-nomec" name="nome_completo" required maxlength="120" autocomplete="name"></label>
-      <label class="field" for="lp-nome">Como quer ser chamada(o)<input type="text" id="lp-nome" name="nome" required maxlength="40" placeholder="Ex.: Fabi"></label></div>
+      <label class="field" for="lp-nome">Como quer ser chamado(a)<input type="text" id="lp-nome" name="nome" required maxlength="40" placeholder="Ex.: Fabi"></label></div>
       <label class="field" for="lp-email">E-mail institucional<input type="email" id="lp-email" name="email" required maxlength="120" autocomplete="email" placeholder="nome.sobrenome@saude.mg.gov.br"></label>
       ${proto || (NUVEM.auth && NUVEM.auth.currentUser)?'':`<div class="lg-duas"><label class="field" for="lp-senha">Crie uma senha<input type="password" id="lp-senha" name="senha" required minlength="8" autocomplete="new-password"></label>
       <label class="field" for="lp-senha2">Repita a senha<input type="password" id="lp-senha2" name="senha2" required minlength="8" autocomplete="new-password"></label></div>`}
@@ -1867,7 +1867,7 @@ async function pedirAcesso(f, fd){
   const msg = (m, info)=>{ const e = f.querySelector('.lg-msg'); if(e){ e.textContent = m; e.classList.toggle('lg-msg-info', !!info); } };
   const nomeC = (fd.nome_completo||'').trim().replace(/\s+/g,' '), nome = (fd.nome||'').trim().replace(/\s+/g,' '), email = (fd.email||'').trim().toLowerCase();
   if(nomeC.length < 5 || !/^[A-Za-zÀ-ÿ' .-]+$/.test(nomeC)) return msg('Escreva o nome completo, só com letras.');
-  if(nome.length < 2 || !/^[A-Za-zÀ-ÿ' .-]+$/.test(nome)) return msg('Diga como quer ser chamada(o), só com letras.');
+  if(nome.length < 2 || !/^[A-Za-zÀ-ÿ' .-]+$/.test(nome)) return msg('Diga como quer ser chamado(a), só com letras.');
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return msg('Confira o e-mail.');
   if(!fd.unidade_id) return msg('Escolha a sua unidade.');
   if(!fd.aceite) return msg('Marque que leu e concorda com o uso dos dados.');
@@ -2106,9 +2106,9 @@ function manualPublico(){
   <div class="panel priv-doc man-doc">
   ${secM('O que é', `<p>O Portal SIR reúne as <b>entregas</b> de cada coordenação, o <b>Planner da SIR</b> (espelho do Planner do subsecretário), as <b>pastas e documentos</b>, o <b>como fazemos</b> de cada atividade e os <b>contatos</b> da SUBR. É de uso interno, com login: cada pessoa vê o que é da sua unidade.</p>`)}
   ${secM('Primeiro acesso', `<h3 class="man-h3">Se você já está numa coordenação</h3>${passos(['Você recebe o link do portal e uma <b>senha provisória</b>.', 'Entre com o seu e-mail institucional e a senha provisória.', 'O portal pede para você criar a sua senha (pelo menos 8 caracteres, com letras e números) e confirmar o uso dos dados. A provisória deixa de valer.', 'Pronto: as entregas em que você está já aparecem.'])}
-    <h3 class="man-h3">Se você chegou agora</h3>${passos(['Abra o link e clique em <b>Pedir acesso</b>.', 'Preencha o nome completo, como quer ser chamada(o), o e-mail institucional, a <b>coordenação em que você está</b> e o perfil.', 'Crie uma senha e envie. Confirme o endereço pelo e-mail que chega (olhe também o lixo eletrônico).', 'Quando o acesso for liberado, é só entrar. A partir daí a coordenação já pode passar entregas para você.'])}`)}
+    <h3 class="man-h3">Se você chegou agora</h3>${passos(['Abra o link e clique em <b>Pedir acesso</b>.', 'Preencha o nome completo, como quer ser chamado(a), o e-mail institucional, a <b>coordenação em que você está</b> e o perfil.', 'Crie uma senha e envie. Confirme o endereço pelo e-mail que chega (olhe também o lixo eletrônico).', 'Quando o acesso for liberado, é só entrar. A partir daí a coordenação já pode passar entregas para você.'])}`)}
   ${secM('Como as atividades chegam', itens(['O subsecretário cria as atividades no Planner, no bucket da unidade, e marca os responsáveis.', 'O portal lê o Planner do jeito que ele está: a atividade fica na unidade do bucket e aparece para <b>quem foi marcado</b> no card, no sininho e em Meu dia.', 'Você acompanha e atualiza <b>no portal</b>, não no Planner. A superintendência lê tudo e responde ao subsecretário no Planner.', 'Card sem ninguém marcado é encaminhado pela superintendência ou pela direção até chegar a quem vai fazer.']))}
-  ${secM('Qual perfil pedir (para quem chegou agora)', itens(['<b>Equipe:</b> quem executa as entregas da coordenação.', '<b>Coordenação:</b> quem coordena e distribui as entregas.', '<b>Direção:</b> quem dirige uma diretoria.', '<b>Superintendência:</b> a superintendente.', '<b>Só leitura:</b> quem só precisa consultar.']) + '<p>Na dúvida, peça <b>Equipe</b>. O perfil pode ser ajustado depois.</p>')}
+  ${secM('Qual perfil pedir (para quem chegou agora)', itens(['<b>Equipe:</b> quem executa as entregas da coordenação. Vê só as entregas em que está atribuído(a).', '<b>Coordenação:</b> quem coordena e distribui as entregas.', '<b>Direção:</b> quem dirige uma diretoria.', '<b>Superintendência:</b> a superintendente.', '<b>Só leitura:</b> quem só precisa consultar.']) + '<p>Na dúvida, peça <b>Equipe</b>. O perfil pode ser ajustado depois.</p>')}
   ${secM('Entrar e sair', itens(['Entre com o e-mail institucional e a sua senha.', 'Esqueceu a senha? Na tela de entrada, clique em <b>Esqueci a senha</b> e siga o e-mail.', 'Use <b>Sair</b>, no alto da tela, em computador de uso comum.']))}
   ${secM('O que você encontra', itens(['<b>Meu dia:</b> o que vence, o que mudou e onde você foi marcada(o).', '<b>Sua coordenação:</b> entregas, pastas, como fazemos, contatos e equipe.', '<b>Planner da SIR:</b> os cards do Planner, para quem acompanha a reunião.', '<b>Contatos da SUBR:</b> nível central e as 28 regionais, com busca.', '<b>Relatórios, backup e passagem de função.</b>']))}
   ${secM('Cuidados (LGPD)', itens(['Registre só informação de trabalho.', '<b>Nunca</b> coloque dados de pacientes, CPF ou Cartão SUS. O portal bloqueia.', 'Não compartilhe a sua senha.', 'Você pode pedir a correção ou a exclusão dos seus dados pelo suporte.']))}
@@ -2168,7 +2168,7 @@ const MANUAIS = {
     secM('Cards do Planner', itens(['Se o subsecretário marcou você num card do Planner, ou a coordenação colocou você num card pelo portal, a atividade aparece em <b>Meu dia › Minhas tarefas</b>, com aviso no sininho.', 'Atualize <b>no portal</b>, não no Planner: a superintendência lê e responde ao subsecretário.', 'Título, prazo e checklist vêm do Planner e só mudam lá.'])),
     secM('Atualizar uma entrega', passos(['Clique na entrega.', 'Escreva o que andou, ou toque em <b>Falar</b> e conte. Dá para marcar alguém com <b>@</b>.', 'Ajuste o <b>status</b> (não iniciado, em andamento, concluído) e o prazo, se combinado.', 'Travou? Descreva em <b>Impedimento</b>. A coordenação e a direção veem em destaque.', 'Terminou? Peça <b>validação</b>: a coordenação confere e conclui.'])),
     secM('Mini tarefas', itens(['Dentro da entrega, crie a lista do que falta fazer (Enter adiciona).', 'Marque cada uma quando terminar. O percentual da entrega anda sozinho.', 'Em card do Planner, as mini tarefas são o checklist de lá.'])),
-    secM('Apoio a outra coordenação', itens(['Se você foi chamada(o) para ajudar em outra coordenação, a entrega aparece em <b>Meu apoio</b>.', 'Você vê e atualiza só essa entrega, não o resto da outra coordenação.'])),
+    secM('Apoio a outra coordenação', itens(['Se você foi chamado(a) para ajudar em outra coordenação, a entrega aparece em <b>Meu apoio</b>.', 'Você vê e atualiza só essa entrega, não o resto da outra coordenação.'])),
     secM('Pastas, como fazemos e contatos', itens(['<b>Pastas e documentos:</b> coloque os links e arquivos da sua linha de trabalho na pasta certa.', '<b>Como fazemos:</b> descreva, falando, como você faz cada atividade. Ajuda muito quem chega.', '<b>Contatos:</b> registre quem procurar e como a pessoa ajuda; dá para buscar na agenda da SUBR.'])),
     secM('Ao sair ou mudar de função', itens(['Antes de sair, confira se as suas atividades estão no <b>Como fazemos</b> e as entregas, atualizadas.', 'Em <b>Backup e passagem</b>, baixe o seu pacote de passagem para entregar a quem fica.'])),
     MC.dia(), MC.sino(), MC.contatos(), MC.assist(), MC.perfil(), MC.lgpd(), MC.ajuda()]},
@@ -2217,7 +2217,7 @@ const SCHEMA = {
   backups:{desc:'Registro dos backups: automáticos (semanais) e baixados no portal (unidade ou passagem de função). Só o registro; o arquivo fica no Drive, no SharePoint ou com quem baixou.',
     campos:{id:'Código único',tipo:'automatico, unidade ou passagem',escopo_id:'Unidade do recorte',diretoria_id:'Diretoria (para as regras de acesso)',pessoa_id:'Pessoa (pacote de passagem)',sigla:'Sigla ou nome',arquivo:'Nome do arquivo',destino:'download, drive ou sharepoint',gerado_por:'Quem gerou (vazio = sistema)',gerado_em:'Quando'}},
   solicitacoes:{desc:'Pedidos de acesso feitos na tela de entrada. O id é o do login (uid). A administração libera ou recusa.',
-    campos:{id:'uid do login',nome:'Como quer ser chamada(o)',nome_completo:'Nome completo',email:'E-mail institucional',unidade_id:'Unidade pedida',perfil:'Perfil pedido',cargo:'Função ou cargo',motivo:'Para que precisa',status:'pendente, aprovado ou recusado',criado_em:'Quando pediu',aceite_lgpd:'Quando aceitou o uso dos dados',analisado_por:'Quem analisou',analisado_em:'Quando',motivo_recusa:'Motivo, se recusado'}},
+    campos:{id:'uid do login',nome:'Como quer ser chamado(a)',nome_completo:'Nome completo',email:'E-mail institucional',unidade_id:'Unidade pedida',perfil:'Perfil pedido',cargo:'Função ou cargo',motivo:'Para que precisa',status:'pendente, aprovado ou recusado',criado_em:'Quando pediu',aceite_lgpd:'Quando aceitou o uso dos dados',analisado_por:'Quem analisou',analisado_em:'Quando',motivo_recusa:'Motivo, se recusado'}},
   cargas:{desc:'Pedidos de carga da administração (Painel SIR e comentários do Planner). A administração grava o pedido; o Apps Script aplica nas demandas. Assim a conta de administração não precisa ler as demandas.',
     campos:{id:'Código único',tipo:'painel ou comentarios',arquivo:'Nome do arquivo',linhas:'Linhas da planilha (cada uma com o planner_id)',status:'pendente, aplicada ou erro',resultado:'Contagem: novas, atualizadas, falas, não achadas',criado_por:'Quem importou',criado_em:'Quando',aplicada_em:'Quando o robô aplicou'}},
   agenda:{desc:'Contatos da SUBR: nível central (por setor, com MASP e aniversário em dia e mês) e regionais (dirigente, AGRE, CGF, CAF, CASES, CRAS, com a unidade no SEI). Vem das planilhas oficiais; só quem tem login vê.',
@@ -2829,7 +2829,7 @@ function viewEsteira(id){
     <div class="board" style="${colunas.length===1?'grid-template-columns:minmax(260px,520px)':''}">${colunas.map(s=>{const col=l.filter(e=>e.status===s.id).sort((a,b)=>a.prazo.localeCompare(b.prazo)); return `
       <section class="col" aria-label="${esc(s.nome)}"><div class="col-h"><h3><i class="dot s-${s.id}"></i>${esc(s.nome)}</h3><span class="n num">${col.length}</span></div>
       ${col.length?col.map(cardEntrega).join(''):'<div class="empty-col">Nenhuma entrega</div>'}</section>`}).join('')}</div>
-    <p class="note">${podeGerir(id)?'Clique em uma entrega para atualizar, trocar responsáveis ou registrar andamento.':'Você edita as entregas atribuídas a você. Nas demais, pode comentar e marcar pessoas com @.'}</p>`;
+    <p class="note">${podeGerir(id)?'Clique em uma entrega para atualizar, trocar responsáveis ou registrar andamento.':'Aqui aparecem só as entregas em que você está atribuído(a). Clique em uma para atualizar o andamento e comentar.'}</p>`;
 }
 
 function viewPastas(id){
@@ -4663,7 +4663,7 @@ function aplicarExportLocal(tarefas){
       if(antes!==JSON.stringify(Object.keys(campos).map(k=>e[k]??''))){ e.ultima_mov = hoje; e.atualizado_em = hoje; r.atualizados++; } }
     const quer = t.atribuidos.map(m=>porEmail[m]).filter(Boolean);
     quer.forEach(u=>{ if(!DB.atribuicoes.some(a=>a.entrega_id===e.id && a.usuario_id===u.id)){ DB.atribuicoes.push({id:e.id+'_'+u.id, entrega_id:e.id, usuario_id:u.id, unidade_id:e.unidade_id, origem:'planner'});
-      if(e.status!=='concluida') DB.notificacoes.push({id:novoId('not'), usuario_id:u.id, tipo:'atribuicao', entrega_id:e.id, autor_id:'', data_hora:agoraStr(), texto:'Você foi atribuída(o) no Planner a: '+e.titulo, lida:'NÃO'}); } });
+      if(e.status!=='concluida') DB.notificacoes.push({id:novoId('not'), usuario_id:u.id, tipo:'atribuicao', entrega_id:e.id, autor_id:'', data_hora:agoraStr(), texto:'Você foi atribuído(a) no Planner a: '+e.titulo, lida:'NÃO'}); } });
     DB.atribuicoes = DB.atribuicoes.filter(a=>!(a.entrega_id===e.id && a.origem==='planner' && !quer.some(u=>u.id===a.usuario_id)));
     syncResp(e);
   });
@@ -6736,7 +6736,7 @@ function modalPerfil(uid, rasc){
     <form data-form="perfil" data-u="${u.id}">
       <div class="form-2">
         <label class="field" for="pf-nome-c">Nome completo<input type="text" id="pf-nome-c" name="nome_completo" value="${esc(v('nome_completo'))}" maxlength="120" placeholder="Nome e sobrenomes" autocomplete="name"></label>
-        <label class="field" for="pf-nome">Como quer ser chamada(o)<input type="text" id="pf-nome" name="nome" value="${esc(v('nome'))}" maxlength="40" required placeholder="Ex.: Ana Souza"></label>
+        <label class="field" for="pf-nome">Como quer ser chamado(a)<input type="text" id="pf-nome" name="nome" value="${esc(v('nome'))}" maxlength="40" required placeholder="Ex.: Ana Souza"></label>
       </div>
       <p class="note" style="margin-top:-4px">O segundo é o que aparece no portal e nas marcações com @. Pode ser só um nome, ou nome e sobrenome.</p>
       <div class="form-2">
@@ -6833,7 +6833,7 @@ const campoMencao = (id, name, rotulo, placeholder, req)=>`<div class="field ful
 function viewApoio(){
   const l = meuApoio().sort(ordenarAtencao);
   return `<div class="head"><div><div class="eyebrow">Apoio</div><h1>Meu apoio a outras coordenações</h1>
-    <p>Entregas de outras coordenações em que você foi chamada como apoio. Você vê e edita só estas entregas; o resto da coordenação continua fechado.</p></div></div>
+    <p>Entregas de outras coordenações em que você foi chamado(a) como apoio. Você vê e edita só estas entregas; o resto da coordenação continua fechado.</p></div></div>
   <section class="panel"><div class="rows">${l.length?l.map(e=>linhaEntrega(e,true)).join(''):'<p class="note">Nenhuma entrega de apoio no momento.</p>'}</div></section>`;
 }
 
@@ -7583,7 +7583,7 @@ document.addEventListener('submit', (ev)=>{
     if(tel && !/^[\d\s()+\-.]{8,20}$/.test(tel)){ toast('Confira o telefone: só números, espaço, parênteses e traço.'); return; }
     if(!guardaLGPD([resumo])) return;
     const nome = (fd.nome||'').trim().replace(/\s+/g,' '), nomeC = (fd.nome_completo||'').trim().replace(/\s+/g,' ');
-    if(nome.length < 2){ toast('Diga como quer ser chamada(o).'); return; }
+    if(nome.length < 2){ toast('Diga como quer ser chamado(a).'); return; }
     if(!/^[A-Za-zÀ-ÿ' .-]+$/.test(nome) || (nomeC && !/^[A-Za-zÀ-ÿ' .-]+$/.test(nomeC))){ toast('Use só letras no nome.'); return; }
     if(pessoasAtivas().some(x=>x.id!==uid && normTxt(x.nome)===normTxt(nome))){ toast(`Já existe alguém chamado ${nome} no portal. Acrescente um sobrenome para não confundir as marcações com @.`); return; }
     const antigo = u.nome;
