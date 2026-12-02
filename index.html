@@ -1538,6 +1538,25 @@ body.sem-sessao #chat-btn, body.sem-sessao .chat-fab, body.sem-sessao .chat{disp
 .ac-linha:last-child{border-bottom:0}
 .ac-linha small{display:block}
 .adm-us-acoes{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#tour{position:fixed;inset:0;z-index:200;pointer-events:none}
+#tour .tour-fundo{position:fixed;inset:0;background:rgba(8,16,20,.5);pointer-events:auto}
+#tour .tour-luz{position:fixed;border-radius:12px;box-shadow:0 0 0 9999px rgba(8,16,20,.5),0 0 0 3px var(--accent);transition:all .25s ease;pointer-events:none}
+#tour .tour-balao{position:fixed;width:min(340px,calc(100vw - 20px));background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 50px -12px rgba(0,0,0,.35);padding:16px 18px;pointer-events:auto;outline:none;animation:tourIn .2s ease}
+#tour .tour-balao.centro{left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,calc(100vw - 20px))}
+@keyframes tourIn{from{opacity:0;transform:translateY(6px)}to{opacity:1}}
+#tour .tour-balao.centro{animation:none}
+#tour .tour-cab{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+#tour .tour-num{font-size:11.5px;color:var(--muted);font-weight:600}
+#tour .tour-x{border:0;background:none;font-size:20px;line-height:1;color:var(--muted);cursor:pointer;padding:2px 6px}
+#tour h3{margin:0 0 6px;font-size:16px}
+#tour p{margin:0;font-size:13.5px;line-height:1.5;color:var(--ink)}
+#tour .tour-pontos{display:flex;gap:5px;margin:14px 0 12px}
+#tour .tour-pontos span{width:6px;height:6px;border-radius:50%;background:var(--line)}
+#tour .tour-pontos span.on{background:var(--accent);width:16px;border-radius:3px}
+#tour .tour-acoes{display:flex;justify-content:space-between;gap:8px}
+.man-btns{display:flex;gap:8px;flex-wrap:wrap}
+@media (prefers-reduced-motion: reduce){#tour .tour-luz{transition:none}#tour .tour-balao{animation:none}}
+@media print{#tour{display:none}}
 </style>
 </head>
 <body>
@@ -1578,7 +1597,7 @@ const CONFIG = {
   falaGabinete: ['Luiz'],
   org: 'SES-MG',
   // URL /exec do Apps Script drive-anexos.gs. Vazia no protótipo: os anexos ficam no navegador.
-  driveUrl: '',
+  driveUrl: 'https://script.google.com/macros/s/AKfycbz9VNwWFI3BFRvErurk2Qvsyd6TmUjJxozHLgVG2o7zyh_k9EEQlaW6okv4kHF5SHHH/exec',
   // Esqueci a senha pelo Apps Script (e-mail com o visual do portal, saindo do Gmail). Se falhar, vai o e-mail do Firebase.
   senhaPeloScript: true,
   chave: 'portal-dmps-v14',
@@ -1595,7 +1614,7 @@ const CONFIG = {
   firebaseEmulador: false,
   producao: true,
   // Quem atende dúvidas e pedidos de acesso (aparece na tela de entrada e no manual)
-  suporte: {nome:'Fabiana · Administração do portal', email:'sirsubr@gmail.com', teams:''},  /* teams: e-mail institucional para o chat do Teams (vazio = sem o botão) */
+  suporte: {nome:'Fabiana · Administração do portal', email:'sirsubr@gmail.com', teams:'fabiana.santos@saude.mg.gov.br'},  /* teams: e-mail institucional para o chat do Teams (vazio = sem o botão) */
   /* Canal oficial do Encarregado pelo tratamento de dados da SES-MG (lista do estado em mg.gov.br/lgpd). Sem nome: só o e-mail institucional. */
   dpo: {nome:'', email:'encarregadodedados@saude.mg.gov.br'},
   // Volta ao Planner: 'manual' = a SIR copia a resposta e cola no card (sem e-mail); 'robo' = o robô manda pelo Power Automate
@@ -2040,11 +2059,11 @@ function textoAcesso(senha){
 }
 /* Mensagem de acesso: a senha provisória não fica guardada; quem cria digita de novo aqui para montar o texto.
    Dá para mandar para todos de uma vez (cópia oculta, em lotes que o Outlook aguenta) ou para cada pessoa. */
-function modalMensagemAcesso(ok, falhou, senha){
+function modalMensagemAcesso(ok, falhou, senha, titulo){
   const pend = ok.length ? ok : DB.usuarios.filter(u=>ativoU(u) && u.trocar_senha==='SIM' && u.email && u.papel!=='admin');
   const pessoas = pend.slice().sort((a,b)=>(U(a.unidade_id)?.sigla||'').localeCompare(U(b.unidade_id)?.sigla||'') || String(a.nome_completo||a.nome).localeCompare(String(b.nome_completo||b.nome)));
   UI.acMsg = {emails: pessoas.map(p=>p.email)};
-  modal(`<div class="modal-h"><div><div class="eyebrow">Acessos</div><h2>${ok.length ? (ok.length===1?'1 acesso criado':`${ok.length} acessos criados`) : 'Mensagem para mandar'}</h2>${ok.length?'':`<p class="note">${pessoas.length} ${pessoas.length===1?'pessoa ainda não fez':'pessoas ainda não fizeram'} o primeiro acesso.</p>`}</div>${xBtn}</div>
+  modal(`<div class="modal-h"><div><div class="eyebrow">Acessos</div><h2>${titulo ? esc(titulo) : ok.length ? (ok.length===1?'1 acesso criado':`${ok.length} acessos criados`) : 'Mensagem para mandar'}</h2>${ok.length?'':`<p class="note">${pessoas.length} ${pessoas.length===1?'pessoa ainda não fez':'pessoas ainda não fizeram'} o primeiro acesso.</p>`}</div>${xBtn}</div>
     ${falhou.length?`<div class="ac-falhas"><b>Não criados</b><ul>${falhou.map(([p,m])=>`<li>${esc(p.nome_completo)} · ${esc(p.email)}: ${esc(m)}</li>`).join('')}</ul></div>`:''}
     <label class="field" for="ac-senha">Senha provisória que você usou ao criar os acessos<input id="ac-senha" type="text" autocomplete="off" spellcheck="false" value="${esc(senha||'')}" placeholder="a mesma senha que você digitou em Criar acessos"></label>
     <label class="field" for="ac-txt">Mensagem<textarea id="ac-txt" rows="9">${esc(textoAcesso(senha))}</textarea></label>
@@ -2067,6 +2086,31 @@ function abrirEmailAcesso(alvo){
     <div class="ac-lista">${lotes.map((x,i)=>`<div class="ac-linha"><span><b>Lote ${i+1}</b> <small class="note">${x.length} pessoas</small></span><a class="btn small primary" href="mailto:?bcc=${encodeURIComponent(x.join(';'))}${base}">Abrir e-mail</a></div>`).join('')}</div>
     <div class="actions"><button class="btn" data-act="ac-msg">Voltar</button><button class="btn primary" data-act="fechar">Pronto</button></div>`);
 }
+/* Zerar acesso: a conta volta ao estado de "ainda não entrou" (senha provisória nova, termo e passeio de novo).
+   Na nuvem, quem troca a senha é o Apps Script dos anexos, que confere se quem pede é da administração. */
+function modalZerarAcesso(id){
+  const u = DB.usuarios.find(x=>x.id===id); if(!u || !ehAdmin()) return;
+  modal(`<div class="modal-h"><div><div class="eyebrow">Pessoas e acessos</div><h2>Zerar o acesso de ${esc(u.nome_completo||u.nome)}</h2></div>${xBtn}</div>
+    <p>A conta volta a ficar como <b>Ainda não entrou</b>: a senha atual deixa de valer (quem estiver logado sai), o portal pede de novo para criar a senha e aceitar o termo, e o passeio de boas-vindas aparece de novo. Os lembretes e o link de agenda dessa pessoa também saem.</p>
+    <p class="note">Registros e comentários feitos nessa conta continuam no histórico, com o nome dela. Se você testou escrevendo algo, apague antes.</p>
+    <form data-form="ac-zerar" data-id="${u.id}" style="display:flex;flex-direction:column;gap:12px">
+      <label class="field" for="az-senha">Nova senha provisória<input id="az-senha" name="senha" type="text" required minlength="8" autocomplete="off" spellcheck="false" placeholder="pelo menos 8 caracteres, com letras e números"></label>
+      <p class="lg-msg" role="alert"></p>
+      <div class="actions"><button type="button" class="btn" data-act="fechar">Cancelar</button><button class="btn primary">Zerar acesso</button></div></form>`);
+}
+async function zerarAcesso(f, id, senha){
+  const u = DB.usuarios.find(x=>x.id===id), msg = (m)=>{ const e = f.querySelector('.lg-msg'); if(e) e.textContent = m; };
+  if(!u) return; if(senha.length < 8 || !/[A-Za-zÀ-ÿ]/.test(senha) || !/\d/.test(senha)) return msg('A senha precisa ter pelo menos 8 caracteres, com letras e números.');
+  const bt = f.querySelector('button.primary'); bt.disabled = true; msg('Zerando…');
+  try{
+    if(NUVEM.on){ if(!CONFIG.driveUrl) throw new Error('Precisa do Apps Script dos anexos ligado (endereço /exec no portal).'); await ARQ_DRIVE.chamar({acao:'zerar', alvo:id, senha}); }
+    Object.assign(u, {trocar_senha:'SIM'}); delete u.senha_trocada_em; delete u.aceite_lgpd;
+    if(!NUVEM.on){ DB.vistos = DB.vistos.filter(v=>v.id!==id); DB.agenda_fontes = DB.agenda_fontes.filter(x=>x.usuario_id!==id); salvar(); }
+    fechar(); render(); toast(`Acesso de ${u.nome} zerado. Mande a mensagem de acesso com a nova senha provisória.`);
+    modalMensagemAcesso([u], [], senha, `Mandar o acesso para ${u.nome}`);
+  }catch(e){ bt.disabled = false; msg(e.message || 'Não foi possível zerar agora.'); }
+}
+
 /* ---------- Pedidos de acesso (administração) ---------- */
 function blocoPedidosAdm(){
   const l = (DB.solicitacoes||[]).slice().sort((a,b)=>String(b.criado_em).localeCompare(String(a.criado_em)));
@@ -2210,7 +2254,7 @@ function viewManual(){
   /* Só a superintendência (e quem dá suporte) vê os manuais de todos os perfis; cada um dos outros vê só o seu */
   const meu = MANUAIS[EU().papel] ? EU().papel : 'equipe', todos = ehSuper() || ehAdmin();
   const p = todos && MANUAIS[MAN.perfil] ? MAN.perfil : meu, m = MANUAIS[p];
-  return `<div class="head"><div><div class="eyebrow">Manual · ${esc(m.titulo)}</div><h1>Como usar o Portal SIR</h1><p>${esc(m.resumo)}</p></div><button class="btn" data-act="man-imprimir">Imprimir ou salvar em PDF</button></div>
+  return `<div class="head"><div><div class="eyebrow">Manual · ${esc(m.titulo)}</div><h1>Como usar o Portal SIR</h1><p>${esc(m.resumo)}</p></div><div class="man-btns">${ehAdmin()?'':'<button class="btn" data-act="tour-rever">Rever o passeio</button>'}<button class="btn" data-act="man-imprimir">Imprimir ou salvar em PDF</button></div></div>
   ${todos ? `<div class="man-abas" role="tablist" aria-label="Manual por perfil">${Object.entries(MANUAIS).map(([k,x])=>`<button role="tab" aria-selected="${k===p}" data-act="man-perfil" data-v="${k}">${esc(x.titulo)}${k===EU().papel?' (o seu)':''}</button>`).join('')}</div>` : ''}
   <div class="panel priv-doc man-doc">${m.corpo().join('')}</div>`;
 }
@@ -2544,7 +2588,7 @@ function viewAdmin(){
     ${us.map(u=>{ const trava = u.id===EU().id || (u.papel==='admin' && nAdm<=1);
       return `<tr class="${ativoU(u)?'':'adm-off'}"><td><span class="adm-p">${avatar(u,24)} ${esc(u.nome)}</span></td><td>${esc(U(u.unidade_id)?.sigla||'')}</td>
       <td><select data-act="adm-papel" data-v="${u.id}" aria-label="Perfil de ${esc(u.nome)}" ${trava?'disabled title="A própria conta de administração não muda aqui"':''}>${Object.entries(PAPEL).map(([k,t])=>`<option value="${k}" ${u.papel===k?'selected':''}>${t}</option>`).join('')}</select></td>
-      <td>${u.trocar_senha==='SIM' ? '<span class="pill warn">Ainda não entrou</span>' : u.senha_trocada_em ? `<span class="note">Feito em ${esc(fmt(String(u.senha_trocada_em).slice(0,10)))}</span>` : '<span class="note">—</span>'}</td>
+      <td>${u.trocar_senha==='SIM' ? '<span class="pill warn">Ainda não entrou</span>' : u.senha_trocada_em ? `<span class="note">Feito em ${esc(fmt(String(u.senha_trocada_em).slice(0,10)))}</span>${u.papel!=='admin' && u.id!==EU().id?` <button class="mini" data-act="ac-zerar" data-v="${u.id}" title="Volta a conta para o primeiro acesso, como se ninguém tivesse entrado">Zerar acesso</button>`:''}` : '<span class="note">—</span>'}</td>
       <td><input type="checkbox" data-act="adm-ativo" data-v="${u.id}" ${ativoU(u)?'checked':''} ${trava?'disabled':''} aria-label="${esc(u.nome)} ativa"></td></tr>`; }).join('')}
     </tbody></table></div></section>`;
 }
@@ -7138,7 +7182,82 @@ function render(){
   $('#view').innerHTML = r.view==='manual' ? viewManual() : r.view==='admin' ? viewAdmin() : r.view==='relatorios' ? viewRelatorios() : r.view==='backup' ? viewBackup() : r.view==='agenda' ? viewAgenda() : r.view==='guia' ? viewGuia() : r.view==='privacidade' ? viewPrivacidade() : r.view==='apoio' ? viewApoio() : r.view==='meu-dia' ? viewMeuDia() : r.view==='pauta' ? viewPauta() : viewUnidade(r.id);
   igualarNC();
   if($('#adm-ia')) carregarCardIA();
+  talvezTour();
 }
+
+/* ---------- Tour de boas-vindas: balões que explicam o portal na primeira entrada ----------
+   Aparece uma vez por pessoa (fica marcado em "vistos"); dá para rever pelo Manual. */
+const TOUR = {on:false, i:0, passos:[]};
+function passosTour(){
+  const eu = EU(), p = eu.papel, un = U(eu.unidade_id), sig = un ? un.sigla : '';
+  const L = [{alvo:null, t:`Boas-vindas, ${eu.nome.split(' ')[0]}!`, x:'Em menos de um minuto, um passeio pelo Portal SIR. Use <b>Próximo</b> ou as setas do teclado. Dá para pular quando quiser.'},
+    {alvo:'.side a[href="#meu-dia"]', t:'Meu dia', x:'Comece por aqui: o que é seu hoje. Tarefas atribuídas a você, prazos que vencem, avisos e a sua agenda.'}];
+  if(p==='superintendente'){
+    L.push({alvo:'.side a[href="#sir"]', t:'Visão da superintendência', x:'Como estão as diretorias e coordenações: o que está atrasado, parado ou pronto para validar.'});
+    L.push({alvo:'.side a[href="#pauta"]', t:'Planner da SIR', x:'Os cards do Planner do subsecretário. Aqui você lê o que as equipes registraram e prepara a resposta para colar no Planner.'});
+  } else if(p==='diretora'){
+    L.push({alvo:`.side a[href="#${eu.unidade_id}"]`, t:`Sua diretoria · ${sig}`, x:'As coordenações da diretoria, com as entregas, quem está em cada uma e o que precisa de atenção.'});
+    L.push({alvo:'.side a[href="#pauta"]', t:'Planner', x:'Os cards do Planner que chegaram para a diretoria. Mande para a coordenação certa.'});
+  } else if(p==='coordenador'){
+    L.push({alvo:'.side a[href="#pauta"]', t:`Planner da ${sig}`, x:'Os cards do Planner que caíram no bucket da coordenação. Atribua cada um a alguém da equipe.'});
+    L.push({alvo:`.side a[href="#${eu.unidade_id}"]`, t:`Sua coordenação · ${sig}`, x:'Todas as entregas da coordenação, as pastas e documentos, Como fazemos, contatos e a equipe. Você atribui as pessoas e acompanha o andamento.'});
+  } else {
+    L.push({alvo:`.side a[href="#${eu.unidade_id}"]`, t:`Sua coordenação · ${sig}`, x:'Aqui ficam as entregas em que você está atribuído(a), as pastas e documentos, Como fazemos e os contatos. Abra uma entrega para atualizar o andamento e comentar.'});
+  }
+  L.push({alvo:'.side a[href="#apoio"]', t:'Apoio a outras coordenações', x:'Entregas de outras coordenações em que você foi chamado(a) para ajudar.'});
+  L.push({alvo:'[data-act="sino"]', t:'Avisos', x:'O sininho avisa quando alguém te atribui uma tarefa, te marca com @ ou responde algo seu.'});
+  L.push({alvo:'[data-act="meu-perfil"]', t:'Seu perfil', x:'Coloque a sua foto e um resumo do que você faz: aparecem no Quem é quem. Aqui também ficam o telefone e os lembretes.'});
+  L.push({alvo:'.side a[href="#guia"]', t:'Guia de chegada', x:'Quem é quem: o organograma da superintendência, com o que cada pessoa faz e como falar com ela.'});
+  L.push({alvo:'.chat-fab', t:'Assistente', x:'Tire dúvidas sobre o portal ou peça um resumo das suas entregas.'});
+  L.push({alvo:'.side a[href="#manual"]', t:'Manual do portal', x:'O passo a passo de tudo. Se quiser rever este passeio, ele também está lá.'});
+  return L.filter(x=>!x.alvo || visivelTour(x.alvo));
+}
+const visivelTour = (sel)=>{ const e = document.querySelector(sel); if(!e) return false; const r = e.getBoundingClientRect(); return r.width>0 && r.height>0 && getComputedStyle(e).visibility!=='hidden'; };
+function talvezTour(){
+  if(TOUR.on && TOUR.uid!==EU()?.id) TOUR.on = false;
+  if(!TOUR.on) $('#tour')?.remove();
+  if(TOUR.on){ clearTimeout(TOUR.tr); TOUR.tr = setTimeout(mostrarPassoTour, 60); return; }
+  try{ if(sessionStorage.getItem('portal-sem-tour')) return; }catch(e){}
+  if(ehAdmin() || !EU() || !document.querySelector('.side')) return;
+  if(document.body.classList.contains('sem-sessao') || $('#tela-login') || $('#layer .modal')) return;
+  const v = meuVisto(); if(v.tour) return;
+  clearTimeout(TOUR.t); TOUR.t = setTimeout(()=>{ if(!meuVisto().tour && !$('#layer .modal')) iniciarTour(); }, 900);
+}
+function iniciarTour(){
+  TOUR.passos = passosTour(); TOUR.i = 0; TOUR.on = true; TOUR.uid = EU().id;
+  let el = $('#tour'); if(!el){ el = document.createElement('div'); el.id = 'tour'; document.body.appendChild(el); }
+  mostrarPassoTour();
+}
+function mostrarPassoTour(){
+  const el = $('#tour'); if(!el) return; const P = TOUR.passos[TOUR.i]; if(!P) return fimTour();
+  if(P.alvo && !visivelTour(P.alvo)){ TOUR.passos.splice(TOUR.i, 1); return mostrarPassoTour(); }
+  const alvo = P.alvo ? document.querySelector(P.alvo) : null;
+  if(alvo) alvo.scrollIntoView({block:'nearest'});
+  const r = alvo ? alvo.getBoundingClientRect() : null, ult = TOUR.i===TOUR.passos.length-1;
+  el.innerHTML = `${r?`<div class="tour-luz" style="top:${r.top-6}px;left:${r.left-6}px;width:${r.width+12}px;height:${r.height+12}px"></div>`:'<div class="tour-fundo"></div>'}
+    <div class="tour-balao${r?'':' centro'}" role="dialog" aria-modal="true" aria-labelledby="tour-t" tabindex="-1">
+      <div class="tour-cab"><span class="tour-num">${TOUR.i+1} de ${TOUR.passos.length}</span><button class="tour-x" data-act="tour-fim" aria-label="Fechar o passeio">×</button></div>
+      <h3 id="tour-t">${esc(P.t)}</h3><p>${P.x}</p>
+      <div class="tour-pontos" aria-hidden="true">${TOUR.passos.map((_,k)=>`<span class="${k===TOUR.i?'on':''}"></span>`).join('')}</div>
+      <div class="tour-acoes">${TOUR.i?'<button class="btn small" data-act="tour-volta">Voltar</button>':'<button class="btn small" data-act="tour-fim">Pular</button>'}<button class="btn small primary" data-act="tour-prox">${ult?'Começar a usar':'Próximo'}</button></div></div>`;
+  const b = el.querySelector('.tour-balao');
+  if(r){ const bw = b.offsetWidth, bh = b.offsetHeight, W = innerWidth, H = innerHeight, m = 14;
+    let left, top;
+    if(r.right + m + bw < W && r.left < W/2){ left = r.right + m; top = r.top + r.height/2 - bh/2; b.dataset.lado = 'dir'; }
+    else if(r.bottom + m + bh < H){ top = r.bottom + m; left = r.left + r.width/2 - bw/2; b.dataset.lado = 'baixo'; }
+    else { top = r.top - m - bh; left = r.left + r.width/2 - bw/2; b.dataset.lado = 'cima'; }
+    b.style.left = Math.max(10, Math.min(W - bw - 10, left))+'px'; b.style.top = Math.max(10, Math.min(H - bh - 10, top))+'px'; }
+  b.focus();
+}
+function fimTour(){
+  TOUR.on = false; $('#tour')?.remove();
+  const v = meuVisto(); if(!v.tour){ v.tour = agoraStr(); salvar(); }
+}
+document.addEventListener('keydown', (ev)=>{ if(!TOUR.on) return;
+  if(ev.key==='Escape'){ ev.preventDefault(); fimTour(); }
+  else if(ev.key==='ArrowRight' || ev.key==='Enter'){ ev.preventDefault(); TOUR.i++; mostrarPassoTour(); }
+  else if(ev.key==='ArrowLeft' && TOUR.i){ ev.preventDefault(); TOUR.i--; mostrarPassoTour(); } }, true);
+window.addEventListener('resize', ()=>{ if(TOUR.on){ clearTimeout(TOUR.tr); TOUR.tr = setTimeout(mostrarPassoTour, 120); } });
 /* Cartões dos setores: o bloco da chefia fica da mesma altura em todos, sem depender de qual equipe está aberta */
 function igualarNC(){
   document.querySelectorAll('.nc-gr-dentro, .ag-grade:not(.uma)').forEach(g=>{ const bl = [...g.querySelectorAll(':scope > .nc-card > .ag-dir, :scope > .nc-card > .nc-semch, :scope > .ag-reg > .ag-dir')]; bl.forEach(b=>b.style.minHeight=''); const m = Math.max(0, ...bl.map(b=>b.offsetHeight)); bl.forEach(b=>b.style.minHeight = m+'px'); });
@@ -7253,6 +7372,11 @@ document.addEventListener('click', (ev)=>{
   if(a==='reu-todos'){ const cs = [...document.querySelectorAll('.reu-part input[type=checkbox]')], todos = cs.every(c=>c.checked); cs.forEach(c=>{ c.checked = !todos; }); contarParticipantes(); return; }
   if(a==='ac-criar'){ modalCriarAcessos(); return; }
   if(a==='ia-adm-atualizar'){ carregarCardIA(true); return; }
+  if(a==='tour-prox'){ TOUR.i++; mostrarPassoTour(); return; }
+  if(a==='tour-volta'){ if(TOUR.i) TOUR.i--; mostrarPassoTour(); return; }
+  if(a==='tour-fim'){ fimTour(); return; }
+  if(a==='tour-rever'){ location.hash = ''; setTimeout(iniciarTour, 300); return; }
+  if(a==='ac-zerar'){ if(ehAdmin()) modalZerarAcesso(v); return; }
   if(a==='ac-msg'){ if(ehAdmin()) modalMensagemAcesso([], [], ''); return; }
   if(a==='ac-mail'){ if(ehAdmin()) abrirEmailAcesso(v); return; }
   if(a==='ac-copiar-mails'){ const l = (UI.acMsg&&UI.acMsg.emails)||[]; (navigator.clipboard ? navigator.clipboard.writeText(l.join('; ')) : Promise.reject()).then(()=>toast(`${l.length} e-mails copiados. Cole no campo Cco.`)).catch(()=>toast('Não consegui copiar.')); return; }
@@ -7599,6 +7723,7 @@ document.addEventListener('submit', (ev)=>{
     else DB.compromissos.push({id:novoId('cp'), usuario_id:EU().id, origem:'portal', ...dados});
     salvar(); fechar(); render(); toast('Compromisso salvo');
   }
+  if(tipo==='ac-zerar'){ if(ehAdmin()) zerarAcesso(f, f.dataset.id, (fd.senha||'').trim()); return; }
   if(tipo==='ics-link'){
     const eu = EU(), ics = (fd.ics||'').trim().replace(/^webcal:\/\//i,'https://');
     if(!/^https:\/\/\S+$/i.test(ics)){ toast('Cole o link completo, começando com https:// (ou webcal://).'); return; }
