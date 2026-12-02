@@ -1802,6 +1802,7 @@ function estruturaPedido(){ /* antes do login a estrutura não é lida do banco:
 }
 function telaLogin(modo, msg, extra){
   document.body.classList.add('sem-sessao');
+  if(window.TOUR){ clearTimeout(TOUR.t); TOUR.on = false; } $('#tour')?.remove();
   let t = $('#tela-login'); if(!t){ t = document.createElement('div'); t.id = 'tela-login'; document.body.appendChild(t); }
   const sup = SUPORTE(), proto = !NUVEM.on;
   const lado = `<aside class="lg-lado"><div class="lg-marca"><span class="lg-logo">SIR</span><div><b>Portal SIR</b><small>${esc(CONFIG.org)} · Superintendência de Integração Regional</small></div></div>
@@ -6842,6 +6843,9 @@ function modalPerfil(uid, rasc){
   const v = (k)=> r[k]!==undefined ? r[k] : (u[k]||'');
   const curso = DB.entregas.filter(e=>e.status!=='concluida' && atribuidosDe(e.id).includes(u.id));
   const temas = [...new Set(curso.map(e=>P(e.pasta_id)?.nome).filter(Boolean))];
+  /* "Agora" só para quem enxerga todas as entregas da pessoa (ela mesma ou a chefia dela) e só para quem executa entregas;
+     para os outros o número sairia errado (cada um vê só o que lhe cabe) */
+  const mostraCurso = !['superintendente','diretora','admin'].includes(u.papel) && (meu || ehSuper() || podeGerir(u.unidade_id)) && curso.length>0;
   const cab = `<div class="modal-h"><div class="perfil-cab">${ed?'':avatar(u, 64)}<div><div class="eyebrow">${meu?'Meu perfil':'Perfil'}</div><h2>${esc(u.nome)}</h2><p class="note">${u.nome_completo && u.nome_completo!==u.nome ? esc(u.nome_completo)+' · ' : ''}${PAPEL[u.papel]} · ${esc(U(u.unidade_id)?.sigla||'')}</p></div></div>${xBtn}</div>`;
   if(!ed){
     modal(`${cab}
@@ -6851,7 +6855,7 @@ function modalPerfil(uid, rasc){
           <div><span class="org-rotulo">E-mail</span>${u.email?`<a href="mailto:${esc(u.email)}">${esc(u.email)}</a>`:'<span class="note">não informado</span>'}</div>
           <div><span class="org-rotulo">Telefone</span>${u.telefone?`<a href="tel:${esc(u.telefone.replace(/[^\d+]/g,''))}" class="num">${esc(u.telefone)}</a>`:'<span class="note">não informado</span>'}</div>
         </div>
-        <div class="perfil-bloco"><div class="org-rotulo">Agora</div><p>${curso.length} entrega${curso.length===1?'':'s'} em curso${temas.length?' · '+temas.map(esc).join(' · '):''}</p></div>
+        ${mostraCurso?`<div class="perfil-bloco"><div class="org-rotulo">Agora</div><p>${curso.length} entrega${curso.length===1?'':'s'} em curso${temas.length?' · '+temas.map(esc).join(' · '):''}</p></div>`:''}
       </div>
       <div class="actions"><button type="button" class="btn" data-act="fechar">Fechar</button></div>`);
     return;
@@ -7236,7 +7240,7 @@ function render(){
 
 /* ---------- Tour de boas-vindas: balões que explicam o portal na primeira entrada ----------
    Aparece uma vez por pessoa (fica marcado em "vistos"); dá para rever pelo Manual. */
-const TOUR = {on:false, i:0, passos:[]};
+var TOUR = {on:false, i:0, passos:[]};
 function passosTour(){
   const eu = EU(), p = eu.papel, un = U(eu.unidade_id), sig = un ? un.sigla : '';
   const L = [{alvo:null, t:`Boas-vindas, ${eu.nome.split(' ')[0]}!`, x:'Em menos de um minuto, um passeio pelo Portal SIR. Use <b>Próximo</b> ou as setas do teclado. Dá para pular quando quiser.'},
@@ -7270,7 +7274,7 @@ function talvezTour(){
   if(ehAdmin() || !EU() || !document.querySelector('.side')) return;
   if(document.body.classList.contains('sem-sessao') || $('#tela-login') || $('#layer .modal')) return;
   const v = meuVisto(); if(v.tour) return;
-  clearTimeout(TOUR.t); TOUR.t = setTimeout(()=>{ if(!meuVisto().tour && !$('#layer .modal')) iniciarTour(); }, 900);
+  clearTimeout(TOUR.t); TOUR.t = setTimeout(()=>{ if(!TOUR.on && EU() && !ehAdmin() && !document.body.classList.contains('sem-sessao') && !$('#tela-login') && !meuVisto().tour && !$('#layer .modal')) iniciarTour(); }, 900);
 }
 function iniciarTour(){
   TOUR.passos = passosTour(); TOUR.i = 0; TOUR.on = true; TOUR.uid = EU().id;
