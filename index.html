@@ -1524,6 +1524,12 @@ body.sem-sessao #chat-btn, body.sem-sessao .chat-fab, body.sem-sessao .chat{disp
 .pl-dl dd{overflow-wrap:anywhere;min-width:0}
 .pl-dl>.pl-largo{grid-column:1/-1}
 .pl-email{display:block}
+.pl-det{display:flex;flex-direction:column;gap:10px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
+.pl-det-l{display:flex;flex-direction:column;gap:6px}
+.pl-det-l>small{font-size:11.5px;color:var(--muted);font-weight:600}
+.pl-det-notas summary{cursor:pointer;font-size:12.5px;font-weight:600}
+.pl-det-notas p{margin:8px 0 0;font-size:13.5px;line-height:1.5;overflow-wrap:anywhere}
+.pl-det-an{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;font-size:13.5px;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -4098,6 +4104,19 @@ function estadoPlanner(e){
   if(e.planner_sync==='lançado à mão') return `<span class="pill ok">Lançado à mão no Planner</span> <span class="note">${esc(e.planner_sync_em||'')}</span>`;
   if(e.planner_sync==='sincronizado') return `<span class="pill ok">Planner atualizado</span> <span class="note">${esc(e.planner_sync_em||'')}</span>`;
   return e.planner_id ? '<span class="pill muted">Ligada ao Planner</span>' : '';
+}
+/* Na janela da entrega: o que vem do card do Planner (rótulos, anotações e anexos), como lá */
+function blocoPlannerDetalhes(e){
+  if(!ligadaPlanner(e)) return '';
+  const rot = rotulosDe(e), an = anexosDe(e), notas = String(e.notas_planner||'').trim();
+  const linkSeguro = (u)=>/^https:\/\//.test(u||'');
+  return `<section class="pl-det">
+    <div class="pl-det-l"><small>Rótulos</small><div class="pk-rots">${rot.map(chipRotulo).join('') || '<span class="note">Sem rótulos</span>'}</div></div>
+    ${notas ? `<details class="pl-det-notas" ${notas.length<400?'open':''}><summary>Anotações do Planner</summary><p>${esc(notas).replace(/\n/g,'<br>')}</p></details>` : ''}
+    <div class="pl-det-l"><small>Anexos${an.length?` (${an.length})`:''}</small>${an.length
+      ? `<ul class="pl-det-an">${an.map(x=>`<li>${linkSeguro(x.url)?`<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.nome||x.url)}</a>`:esc(x.nome||'')}</li>`).join('')}</ul>`
+      : `<span class="note">Nenhum anexo trazido ainda. Os anexos e o chat do card chegam quando a SIR usa <b>Atualizações do chat</b>, no Planner da SIR (a exportação para o Excel não traz).</span>`}</div>
+  </section>`;
 }
 function caixaPlannerEntrega(e){
   const ger = podeGerir(e.unidade_id);
@@ -6843,6 +6862,7 @@ function modalEntrega(id){
       <div><small>Prazo</small><span class="pill ${p.cls}">${p.txt}</span></div><div><small>Responsáveis</small><b class="resp">${avatares(atr, 22)}${esc(e.responsavel)}</b></div>
       <div><small>Prioridade</small><b>${esc(priorNome(e.prioridade))}</b></div><div><small>Impedimento</small><b style="color:${e.impedimento?'var(--crit)':'inherit'}">${esc(e.impedimento||'Nenhum')}</b></div></div>
     ${caixaPlannerEntrega(e)}
+    ${blocoPlannerDetalhes(e)}
     ${destinosEnc(e).length ? `<div class="enc-modal"><span class="note">Está na <b>${esc(u.sigla)}</b>.</span>${ctlEncaminhar(e)}</div>` : ''}
     ${e.descricao||e.ref_externa?`<div class="origem">${e.ref_externa?`<span class="note">${esc(e.ref_externa)}</span>`:''}${e.descricao?`<p>${esc(e.descricao).replace(/\n/g,'<br>')}</p>`:''}</div>`:''}
     <div class="actions" style="justify-content:flex-start"><button class="btn" data-act="resumo" data-id="${e.id}">Resumo para responder</button>${e.planner_id && podeRegistrarPauta(e)?`<button class="btn" data-act="cc-abrir" data-id="${e.id}">Colar o chat do Planner</button>`:''}
