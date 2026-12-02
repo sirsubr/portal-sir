@@ -1520,6 +1520,10 @@ body.sem-sessao #chat-btn, body.sem-sessao .chat-fab, body.sem-sessao .chat{disp
   .lg-caixa{background:var(--surface)} .chat-fab{background:var(--ink)} .overlay{background:rgba(10,18,22,.5)}
 }
 @media print{ .topbar{position:static} }
+.pl-dl>div{min-width:0}
+.pl-dl dd{overflow-wrap:anywhere;min-width:0}
+.pl-dl>.pl-largo{grid-column:1/-1}
+.pl-email{display:block}
 </style>
 </head>
 <body>
@@ -4099,7 +4103,7 @@ function caixaPlannerEntrega(e){
   const ger = podeGerir(e.unidade_id);
   if(ligadaPlanner(e)) return `<div class="pl-sync"><span class="pl-ico" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 1-15.5 6.2M3 12a9 9 0 0 1 15.5-6.2"/><path d="M21 4v5h-5M3 20v-5h5"/></svg></span>
     <div><b>Card do Planner ligado</b><span class="note">Título, prazo, prioridade, rótulos, checklist, anexos e responsáveis vêm do Planner. Só a SIR responde no card; os registros da equipe ficam no portal.</span></div>
-    <span id="pl-sync-estado">${estadoPlanner(e)}</span><button class="mini" data-act="pl-previa" data-id="${e.id}">Ver o que vai para o Planner</button></div>`;
+    <span id="pl-sync-estado">${estadoPlanner(e)}</span>${ehSuper()?`<button class="mini" data-act="pl-previa" data-id="${e.id}">Ver o que vai para o Planner</button>`:''}</div>`;
   return ehSuper() ? `<div class="pl-sync apagado"><div><b>Sem card no Planner</b><span class="note">Se essa entrega também precisa aparecer para a subsecretaria, crie o card daqui.</span></div><button class="btn small" data-act="pl-espelhar" data-id="${e.id}">Criar card no Planner</button></div>` : '';
 }
 function modalPreviaPlanner(id){
@@ -4108,11 +4112,12 @@ function modalPreviaPlanner(id){
     <dl class="pl-dl">
       <div><dt>Título</dt><dd>${esc(pl.titulo)}</dd></div><div><dt>Situação</dt><dd>${esc(pl.progresso)} (${pl.percentual_planner}%)</dd></div>
       <div><dt>Prazo</dt><dd class="num">${fmt(pl.prazo)}</dd></div><div><dt>Prioridade</dt><dd>${esc(pl.prioridade)}</dd></div>
-      <div><dt>Responsáveis</dt><dd>${esc(pl.responsaveis||'—')}${pl.sem_email.length?`<br><span class="note">Sem e-mail no perfil (não entram no card): ${esc(pl.sem_email.join(', '))}</span>`:''}</dd></div>
-      <div><dt>Plano · bucket</dt><dd>${esc(pl.plano||'—')} · ${esc(pl.bucket||'—')}</dd></div></dl>
+      <div class="pl-largo"><dt>Responsáveis</dt><dd>${(pl.responsaveis||'').split(/[;,]/).map(x=>x.trim()).filter(Boolean).map(x=>`<span class="pl-email">${esc(x)}</span>`).join('') || '—'}${pl.sem_email.length?`<br><span class="note">Sem e-mail no perfil (não entram no card): ${esc(pl.sem_email.join(', '))}</span>`:''}</dd></div>
+      <div class="pl-largo"><dt>Plano · bucket</dt><dd>${esc(pl.plano||'—')} · ${esc(pl.bucket||'—')}</dd></div></dl>
     <div class="field full"><span>${pl.acao==='criar'?'Notas do card novo':'Linhas que serão acrescentadas ao fim das Notas'}</span><pre class="pl-pre">${esc(pl.acao==='criar'?pl.descricao:(pl.acrescentar_notas||'Nada novo para acrescentar. Só situação, prazo e prioridade são conferidos.'))}</pre></div>
     <p class="note">O portal só acrescenta linhas no fim das Notas, no mesmo formato da SIR ("[SIR 16/11/2026] ..."). Nada do que já está no card é apagado. O Planner tem três situações: "Em acompanhamento" e "Em andamento" viram "Em andamento".</p>
-    <div class="actions"><button class="btn" data-act="fechar">Fechar</button><button class="btn primary" data-act="pl-agora" data-id="${e.id}">Enviar agora</button></div>`);
+    ${saidaManual()?'<p class="note">Isto é só uma prévia. Para levar ao Planner, use <b>Para o Planner</b>, no Planner da SIR: lá você copia e cola no card.</p>':''}
+    <div class="actions"><button class="btn" data-act="fechar">Fechar</button>${saidaManual()?'':`<button class="btn primary" data-act="pl-agora" data-id="${e.id}">Enviar agora</button>`}</div>`);
 }
 function painelSyncPlanner(){
   const d = minhaDiretoria(), fila = DB.fila_planner.filter(x=>x.diretoria_id===d).sort((a,b)=>b.criado_em.localeCompare(a.criado_em)).slice(0,8);
@@ -7302,8 +7307,8 @@ document.addEventListener('click', (ev)=>{
   if(a==='pz-copiar-sexta'){ navigator.clipboard.writeText(PROMPT_SEXTA()).then(()=>toast('Prompt de sexta copiado')).catch(()=>toast('Não foi possível copiar aqui')); return; }
   if(a==='pz-ler-tab'){ if(ehAdmin()) lerTabelaComentarios(); return; }
   if(a==='pz-copiar-prompt'){ navigator.clipboard.writeText(promptSegunda()).then(()=>toast('Prompt copiado. Cole no Claude do Chrome com o Planner aberto.')).catch(()=>toast('Não foi possível copiar aqui')); return; }
-  if(a==='pl-previa') return modalPreviaPlanner(el.dataset.id);
-  if(a==='pl-agora'){ const e = E(el.dataset.id); if(!e || !(podeEditarEntrega(e) || ehSuper())) return; e.planner_sig = assinaturaPlanner(e); enfileirarPlanner(e); salvar(); fechar(); render(); toast('Atualização na fila para o Planner'); return; }
+  if(a==='pl-previa'){ if(ehSuper()) modalPreviaPlanner(el.dataset.id); return; }
+  if(a==='pl-agora'){ const e = E(el.dataset.id); if(!e || !ehSuper() || saidaManual()) return; e.planner_sig = assinaturaPlanner(e); enfileirarPlanner(e); salvar(); fechar(); render(); toast('Atualização na fila para o Planner'); return; }
   if(a==='pl-espelhar'){ const e = E(el.dataset.id); if(!e || !podeGerir(e.unidade_id)) return; e.planner_espelhar = 'SIM'; e.planner_sig = assinaturaPlanner(e); enfileirarPlanner(e); salvar(); modalEntrega(e.id); toast('Pedido de card novo enviado ao Planner'); return; }
   if(a==='pl-descartar' || a==='pl-voltar'){ const x = DB.entrada_planner.find(i=>i.id===v); if(!x || !ehDiretora() || x.unidade_id!==minhaDiretoria()) return;
     Object.assign(x, a==='pl-descartar' ? {status:'descartada', tratado_em:agoraStr(), tratado_por:EU().id} : {status:'pendente', tratado_em:'', tratado_por:''});
