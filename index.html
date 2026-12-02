@@ -1557,6 +1557,10 @@ body.sem-sessao #chat-btn, body.sem-sessao .chat-fab, body.sem-sessao .chat{disp
 .man-btns{display:flex;gap:8px;flex-wrap:wrap}
 @media (prefers-reduced-motion: reduce){#tour .tour-luz{transition:none}#tour .tour-balao{animation:none}}
 @media print{#tour{display:none}}
+.ac-outlook{border:1px solid var(--line);border-radius:var(--radius);padding:10px 14px;display:flex;flex-direction:column;gap:10px}
+.ac-outlook summary{cursor:pointer;font-weight:600;font-size:13.5px}
+.ac-outlook[open]{gap:12px}
+.ok-txt{color:var(--ok,#1f7a4d)}
 </style>
 </head>
 <body>
@@ -1654,7 +1658,7 @@ async function iniciarNuvem(){
       let sol = null; try{ const s = await NUVEM.fs.collection('solicitacoes').doc(user.uid).get(); if(s.exists) sol = s.data(); }catch(e){}
       telaLogin('espera', '', {eu, sol, email:user.email}); return;
     }
-    if(eu.trocar_senha==='SIM'){ NUVEM.eu = eu; telaLogin('trocar'); return; }
+    if(eu.trocar_senha==='SIM'){ NUVEM.eu = eu; let peloLink = false; try{ peloLink = !!sessionStorage.getItem('portal-senha-link'); }catch(e){} telaLogin(peloLink ? 'termo' : 'trocar'); return; }
     telaLogin('carregando');
     try{ await abrirNuvem(eu); }catch(e){ console.error(e); telaLogin('erro', 'Entrou, mas não foi possível carregar os dados. Tente de novo ou fale com o suporte.'); }
   });
@@ -1817,7 +1821,13 @@ function telaLogin(modo, msg, extra){
       <p class="lg-msg" role="alert">${esc(msg||'')}</p>
       <button class="btn primary lg-grande">Entrar</button>
       ${proto?'':'<button type="button" class="lg-link" data-act="lg-esqueci">Esqueci a senha</button>'}
-      <p class="note">${proto?'':'Recebeu uma senha provisória? Entre com ela: o portal pede para você criar a sua. '}Chegou agora e ainda não tem acesso? <button type="button" class="lg-link" data-act="lg-modo" data-v="pedir">Peça aqui</button>.</p></form>`;
+      <p class="note">${proto?'':'Recebeu o e-mail de acesso? Clique em <b>Criar minha senha</b> nele. Se o botão já expirou, use <b>Esqueci a senha</b> com o seu e-mail. '}Chegou agora e ainda não tem acesso? <button type="button" class="lg-link" data-act="lg-modo" data-v="pedir">Peça aqui</button>.</p></form>`;
+  else if(modo==='termo') corpo = `<form class="lg-form" data-form="lg-termo" novalidate>
+      <h2>Falta só um passo</h2><p class="note">A sua senha foi criada. Antes de entrar, confirme o uso dos dados.</p>
+      <label class="check lg-aceite"><input type="checkbox" name="aceite" required> Li e concordo: o portal é de uso interno; meus dados de trabalho (nome, e-mail, unidade) ficam registrados para controle de acesso, conforme a LGPD.</label>
+      <p class="lg-msg" role="alert">${esc(msg||'')}</p>
+      <button class="btn primary lg-grande">Entrar no portal</button>
+      <button type="button" class="lg-link" data-act="lg-sair">Sair</button></form>`;
   else if(modo==='trocar') corpo = `<form class="lg-form" data-form="lg-trocar" novalidate>
       <h2>Crie a sua senha</h2><p class="note">É o seu primeiro acesso. A senha provisória serve só para entrar agora: escolha uma senha sua, que só você sabe.</p>
       ${!proto && !NUVEM.ultSenha ? `<label class="field" for="lt-atual">Senha provisória<input type="password" id="lt-atual" name="atual" required autocomplete="current-password"></label>` : ''}
@@ -1864,7 +1874,12 @@ function telaLogin(modo, msg, extra){
       ${sup.nome?`<p class="note">Suporte: ${esc(sup.nome)}${sup.email?' · '+esc(sup.email):''}</p>`:''}
       <button type="button" class="lg-link" data-act="lg-modo" data-v="${NUVEM.on&&NUVEM.uid?'voltar-espera':'entrar'}">← Voltar</button></div>`;
   else if(modo==='acao-ok') corpo = `<div class="lg-centro"><span class="lg-ok" aria-hidden="true">✓</span><h2>${esc(extra&&extra.titulo||'Pronto')}</h2><p>${esc(extra&&extra.texto||'')}</p><button class="btn primary lg-grande" data-act="lg-ir-login">Entrar no portal</button></div>`;
-  else if(modo==='acao-erro') corpo = `<div class="lg-centro"><h2>Este link não vale mais</h2><p>Ele já foi usado ou venceu, porque esses links valem por pouco tempo. Se era para criar uma senha, entre na tela do portal e clique em <b>Esqueci a senha</b> para receber outro.</p><button class="btn primary lg-grande" data-act="lg-ir-login">Ir para o portal</button><button type="button" class="lg-link" data-act="lg-modo" data-v="ajuda">Falar com o suporte</button></div>`;
+  else if(modo==='acao-erro') corpo = `<div class="lg-form">
+      <h2>Este link expirou</h2><p class="note">O botão do e-mail vale por 1 hora e só pode ser usado uma vez. Sem problema: escreva o seu e-mail institucional e receba um link novo para criar a sua senha.</p>
+      <label class="field" for="lg-email">E-mail institucional<input type="email" id="lg-email" autocomplete="username" placeholder="nome.sobrenome@saude.mg.gov.br"></label>
+      <p class="lg-msg" role="alert"></p>
+      <button type="button" class="btn primary lg-grande" data-act="lg-esqueci">Mandar um link novo</button>
+      <p class="note">Se já criou a sua senha, <button type="button" class="lg-link" data-act="lg-ir-login">entre no portal</button>. Não chegou nada? <button type="button" class="lg-link" data-act="lg-modo" data-v="ajuda">Fale com o suporte</button>.</p></div>`;
   else if(modo==='nova-senha') corpo = `<form class="lg-form" data-form="lg-novasenha" novalidate>
       <h2>Crie uma nova senha</h2><p class="note">Para a conta <b>${esc(NUVEM.acao&&NUVEM.acao.email||'')}</b>. Escolha uma senha que só você sabe.</p>
       <label class="field" for="ln-nova">Nova senha<input type="password" id="ln-nova" name="nova" required minlength="8" autocomplete="new-password"></label>
@@ -1937,6 +1952,9 @@ async function novaSenhaPorLink(f, fd){
   if(nova !== fd.nova2) return msg('As duas senhas não estão iguais.');
   f.querySelector('button.primary').disabled = true; msg('Salvando a sua senha…', true);
   try{ await NUVEM.auth.confirmPasswordReset(NUVEM.acao.cod, nova);
+    /* já entra com a senha nova (no primeiro acesso, falta só aceitar o termo) */
+    try{ await NUVEM.auth.signInWithEmailAndPassword(NUVEM.acao.email, nova); try{ sessionStorage.setItem('portal-senha-link', '1'); }catch(e){}
+      location.replace(location.origin + location.pathname); return; }catch(e){}
     telaLogin('acao-ok', '', {titulo:'Senha criada', texto:'Pronto. Entre no portal com o seu e-mail e a nova senha.'}); }
   catch(e){ f.querySelector('button.primary').disabled = false;
     if(/weak-password/.test(e.code||'')) return msg('Senha fraca. Use pelo menos 8 caracteres, misturando letras e números.');
@@ -1944,6 +1962,17 @@ async function novaSenhaPorLink(f, fd){
 }
 
 /* ---------- Primeiro acesso: trocar a senha provisória ---------- */
+async function aceitarTermo(f, fd){
+  const msg = (m)=>{ const e = f.querySelector('.lg-msg'); if(e) e.textContent = m; };
+  if(!fd.aceite) return msg('Marque que leu e concorda com o uso dos dados.');
+  const eu = NUVEM.eu, user = NUVEM.auth && NUVEM.auth.currentUser; if(!eu || !user) return msg('Saia e entre de novo.');
+  f.querySelector('button.primary').disabled = true;
+  try{ const muda = {trocar_senha:'NÃO', senha_trocada_em:agoraStr(), aceite_lgpd:agoraStr()};
+    await NUVEM.fs.collection('usuarios').doc(user.uid).update(muda);
+    try{ sessionStorage.removeItem('portal-senha-link'); }catch(e){}
+    NUVEM.eu = null; Object.assign(eu, muda); telaLogin('carregando'); await abrirNuvem(eu); toast('Bem-vindo(a) ao portal!');
+  }catch(e){ f.querySelector('button.primary').disabled = false; console.warn(e); msg('Não foi possível agora. Tente de novo.'); }
+}
 async function trocarSenha(f, fd){
   const msg = (m, info)=>{ const e = f.querySelector('.lg-msg'); if(e){ e.textContent = m; e.classList.toggle('lg-msg-info', !!info); } };
   const nova = fd.nova||'', atual = NUVEM.ultSenha || fd.atual || '';
@@ -2055,22 +2084,42 @@ async function criarAcessos(f){
 }
 function textoAcesso(senha){
   const link = location.href.split('#')[0];
-  return `Olá!\n\nVocê já tem acesso ao Portal SIR, onde ficam as entregas da sua coordenação.\n\n1. Abra ${link}\n2. Entre com o seu e-mail institucional e a senha provisória: ${senha || '[escreva aqui a senha provisória]'}\n3. O portal vai pedir para você criar a sua senha. A provisória deixa de valer.\n\nO manual está na própria tela de entrada. Não repasse esta senha.`;
+  return `Olá!\n\nVocê já tem acesso ao Portal SIR, onde ficam as entregas da superintendência, das diretorias e das coordenações.\n\n1. Abra ${link}\n2. Entre com o seu e-mail institucional e a senha provisória: ${senha || '[escreva aqui a senha provisória]'}\n3. O portal vai pedir para você criar a sua senha. A provisória deixa de valer.\n\nO manual está na própria tela de entrada. Não repasse esta senha.`;
 }
 /* Mensagem de acesso: a senha provisória não fica guardada; quem cria digita de novo aqui para montar o texto.
    Dá para mandar para todos de uma vez (cópia oculta, em lotes que o Outlook aguenta) ou para cada pessoa. */
 function modalMensagemAcesso(ok, falhou, senha, titulo){
   const pend = ok.length ? ok : DB.usuarios.filter(u=>ativoU(u) && u.trocar_senha==='SIM' && u.email && u.papel!=='admin');
   const pessoas = pend.slice().sort((a,b)=>(U(a.unidade_id)?.sigla||'').localeCompare(U(b.unidade_id)?.sigla||'') || String(a.nome_completo||a.nome).localeCompare(String(b.nome_completo||b.nome)));
-  UI.acMsg = {emails: pessoas.map(p=>p.email)};
-  modal(`<div class="modal-h"><div><div class="eyebrow">Acessos</div><h2>${titulo ? esc(titulo) : ok.length ? (ok.length===1?'1 acesso criado':`${ok.length} acessos criados`) : 'Mensagem para mandar'}</h2>${ok.length?'':`<p class="note">${pessoas.length} ${pessoas.length===1?'pessoa ainda não fez':'pessoas ainda não fizeram'} o primeiro acesso.</p>`}</div>${xBtn}</div>
+  UI.acMsg = {emails: pessoas.map(p=>p.email), ids: pessoas.map(p=>p.id)};
+  const robo = !NUVEM.on || !!CONFIG.driveUrl, falta = pessoas.filter(p=>!p.convite_em).length;
+  modal(`<div class="modal-h"><div><div class="eyebrow">Acessos</div><h2>${titulo ? esc(titulo) : ok.length ? (ok.length===1?'1 acesso criado':`${ok.length} acessos criados`) : 'Enviar o acesso'}</h2>${ok.length?'':`<p class="note">${pessoas.length} ${pessoas.length===1?'pessoa ainda não fez':'pessoas ainda não fizeram'} o primeiro acesso.</p>`}</div>${xBtn}</div>
     ${falhou.length?`<div class="ac-falhas"><b>Não criados</b><ul>${falhou.map(([p,m])=>`<li>${esc(p.nome_completo)} · ${esc(p.email)}: ${esc(m)}</li>`).join('')}</ul></div>`:''}
+    ${robo ? `<p>O portal manda um e-mail para cada pessoa, do Gmail do portal, com o nome dela, o que ela vai encontrar no portal e um botão <b>Criar minha senha</b>. Ninguém recebe senha por e-mail.</p>
+    ${pessoas.length?`<div class="actions" style="justify-content:flex-start"><button class="btn primary" data-act="ac-convite" data-v="todos">${falta && falta<pessoas.length ? `Enviar para quem ainda não recebeu (${falta})` : falta ? `Enviar para todos (${pessoas.length})` : `Reenviar para todos (${pessoas.length})`}</button></div>
+    <p class="note">O botão do e-mail vale por 1 hora. Depois disso a pessoa entra no portal e usa <b>Esqueci a senha</b> com o e-mail dela. Peça para olhar também o lixo eletrônico.</p>
+    <div class="ac-lista"><div class="org-rotulo">Ou mande para cada pessoa</div>${pessoas.map(p=>`<div class="ac-linha"><span><b>${esc(p.nome_completo||p.nome)}</b> <small class="note">${esc(U(p.unidade_id)?.sigla||'')} · ${esc(p.email)}${p.convite_em?` · <span class="ok-txt">enviado em ${esc(fmt(String(p.convite_em).slice(0,10)))}</span>`:''}</small></span><button class="btn small" data-act="ac-convite" data-v="${esc(p.id)}">${p.convite_em?'Reenviar':'Enviar'}</button></div>`).join('')}</div>`:'<p class="note">Todo mundo já fez o primeiro acesso.</p>'}` : '<p class="note">Para o portal mandar os e-mails sozinho, ligue o Apps Script dos anexos (endereço /exec). Enquanto isso, use o seu Outlook, abaixo.</p>'}
+    <details class="ac-outlook" ${robo?'':'open'}><summary>Prefere mandar pelo seu Outlook, com senha provisória?</summary>
     <label class="field" for="ac-senha">Senha provisória que você usou ao criar os acessos<input id="ac-senha" type="text" autocomplete="off" spellcheck="false" value="${esc(senha||'')}" placeholder="a mesma senha que você digitou em Criar acessos"></label>
-    <label class="field" for="ac-txt">Mensagem<textarea id="ac-txt" rows="9">${esc(textoAcesso(senha))}</textarea></label>
-    <div class="actions" style="justify-content:flex-start"><button class="btn" data-act="ac-copiar">Copiar mensagem</button>${pessoas.length?`<button class="btn primary" data-act="ac-mail" data-v="todos">Enviar para todos (cópia oculta)</button><button class="btn" data-act="ac-copiar-mails">Copiar os e-mails</button>`:''}</div>
-    <p class="note">O e-mail abre no seu Outlook com todos em <b>Cco</b>: ninguém vê o endereço dos outros. Se forem muitos, abre em mais de um e-mail.</p>
-    ${pessoas.length?`<div class="ac-lista"><div class="org-rotulo">Ou mande para cada pessoa</div>${pessoas.map(p=>`<div class="ac-linha"><span><b>${esc(p.nome_completo||p.nome)}</b> <small class="note">${esc(U(p.unidade_id)?.sigla||'')} · ${esc(p.email)}</small></span><button class="btn small" data-act="ac-mail" data-v="${esc(p.email)}">Enviar</button></div>`).join('')}</div>`:'<p class="note">Todo mundo já fez o primeiro acesso.</p>'}
+    <label class="field" for="ac-txt">Mensagem<textarea id="ac-txt" rows="8">${esc(textoAcesso(senha))}</textarea></label>
+    <div class="actions" style="justify-content:flex-start"><button class="btn" data-act="ac-copiar">Copiar mensagem</button>${pessoas.length?`<button class="btn" data-act="ac-mail" data-v="todos">Abrir no Outlook (cópia oculta)</button><button class="btn" data-act="ac-copiar-mails">Copiar os e-mails</button>`:''}</div></details>
     <div class="actions"><button class="btn primary" data-act="fechar">Pronto</button></div>`);
+}
+async function enviarConvites(v, bt){
+  const todos = (UI.acMsg.ids||[]).map(id=>DB.usuarios.find(x=>x.id===id)).filter(Boolean), semConvite = todos.filter(u=>!u.convite_em);
+  const ids = v==='todos' ? (semConvite.length ? semConvite : todos).map(u=>u.id) : [v];
+  if(!ids.length) return;
+  const txt = bt.textContent; bt.disabled = true; bt.textContent = 'Enviando…';
+  try{
+    let r = {enviados:ids.length, falhas:[]};
+    if(NUVEM.on){ r = {enviados:0, falhas:[]};
+      for(let i=0; i<ids.length; i+=10){ const j = await ARQ_DRIVE.chamar({acao:'convite', alvos:ids.slice(i, i+10)}); r.enviados += j.enviados||0; r.falhas.push(...(j.falhas||[])); bt.textContent = `Enviando… ${Math.min(i+10, ids.length)} de ${ids.length}`; } }
+    const agora = agoraStr(), falhou = new Set(r.falhas.map(f=>f.id));
+    ids.filter(id=>!falhou.has(id)).forEach(id=>{ const u = DB.usuarios.find(x=>x.id===id); if(u && !NUVEM.on) u.convite_em = agora; else if(u) Object.defineProperty(u, 'convite_em', {value:agora, writable:true, enumerable:false, configurable:true}); });
+    if(!NUVEM.on) salvar();
+    toast(r.falhas.length ? `${r.enviados} enviado(s). Não foi: ${r.falhas.map(f=>f.nome||f.id).join(', ')}.` : (NUVEM.on ? `${r.enviados} e-mail${r.enviados===1?'':'s'} enviado${r.enviados===1?'':'s'}.` : 'No protótipo o e-mail não sai de verdade: ficou marcado como enviado.'));
+    const tit = $('#layer .modal h2')?.textContent; modalMensagemAcesso(v!=='todos' && UI.acMsg.ids.length===1 ? [DB.usuarios.find(x=>x.id===v)] : [], [], $('#ac-senha')?.value||'', v!=='todos' && UI.acMsg.ids.length===1 ? tit : '');
+  }catch(e){ bt.disabled = false; bt.textContent = txt; toast(e.message || 'Não foi possível enviar agora.'); }
 }
 function abrirEmailAcesso(alvo){
   const txt = $('#ac-txt')?.value || '', assunto = 'Seu acesso ao Portal SIR';
@@ -2107,7 +2156,7 @@ async function zerarAcesso(f, id, senha){
     Object.assign(u, {trocar_senha:'SIM'}); delete u.senha_trocada_em; delete u.aceite_lgpd;
     if(!NUVEM.on){ DB.vistos = DB.vistos.filter(v=>v.id!==id); DB.agenda_fontes = DB.agenda_fontes.filter(x=>x.usuario_id!==id); salvar(); }
     fechar(); render(); toast(`Acesso de ${u.nome} zerado. Mande a mensagem de acesso com a nova senha provisória.`);
-    modalMensagemAcesso([u], [], senha, `Mandar o acesso para ${u.nome}`);
+    delete u.convite_em; modalMensagemAcesso([u], [], senha, `Mandar o acesso para ${u.nome}`);
   }catch(e){ bt.disabled = false; msg(e.message || 'Não foi possível zerar agora.'); }
 }
 
@@ -2588,7 +2637,7 @@ function viewAdmin(){
     ${us.map(u=>{ const trava = u.id===EU().id || (u.papel==='admin' && nAdm<=1);
       return `<tr class="${ativoU(u)?'':'adm-off'}"><td><span class="adm-p">${avatar(u,24)} ${esc(u.nome)}</span></td><td>${esc(U(u.unidade_id)?.sigla||'')}</td>
       <td><select data-act="adm-papel" data-v="${u.id}" aria-label="Perfil de ${esc(u.nome)}" ${trava?'disabled title="A própria conta de administração não muda aqui"':''}>${Object.entries(PAPEL).map(([k,t])=>`<option value="${k}" ${u.papel===k?'selected':''}>${t}</option>`).join('')}</select></td>
-      <td>${u.trocar_senha==='SIM' ? '<span class="pill warn">Ainda não entrou</span>' : u.senha_trocada_em ? `<span class="note">Feito em ${esc(fmt(String(u.senha_trocada_em).slice(0,10)))}</span>${u.papel!=='admin' && u.id!==EU().id?` <button class="mini" data-act="ac-zerar" data-v="${u.id}" title="Volta a conta para o primeiro acesso, como se ninguém tivesse entrado">Zerar acesso</button>`:''}` : '<span class="note">—</span>'}</td>
+      <td>${u.trocar_senha==='SIM' ? `<span class="pill warn">Ainda não entrou</span>${u.convite_em?`<small class="note" style="display:block">Convite em ${esc(fmt(String(u.convite_em).slice(0,10)))}</small>`:''}` : u.senha_trocada_em ? `<span class="note">Feito em ${esc(fmt(String(u.senha_trocada_em).slice(0,10)))}</span>${u.papel!=='admin' && u.id!==EU().id?` <button class="mini" data-act="ac-zerar" data-v="${u.id}" title="Volta a conta para o primeiro acesso, como se ninguém tivesse entrado">Zerar acesso</button>`:''}` : '<span class="note">—</span>'}</td>
       <td><input type="checkbox" data-act="adm-ativo" data-v="${u.id}" ${ativoU(u)?'checked':''} ${trava?'disabled':''} aria-label="${esc(u.nome)} ativa"></td></tr>`; }).join('')}
     </tbody></table></div></section>`;
 }
@@ -7354,7 +7403,7 @@ document.addEventListener('click', (ev)=>{
   if(a==='lg-ir-login'){ location.replace(location.origin + location.pathname); return; }
   if(a==='lg-repedir'){ telaLogin('pedir'); return; }
   if(a==='lg-esqueci'){ const em = ($('#lg-email')?.value||'').trim(), m = $('#tela-login .lg-msg');
-    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){ if(m) m.textContent = 'Escreva o seu e-mail acima e clique de novo em Esqueci a senha.'; return; }
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){ if(m) m.textContent = 'Escreva o seu e-mail acima e clique de novo.'; return; }
     const ok = ()=>{ if(m){ m.textContent = 'Se o e-mail tiver cadastro, chega em alguns minutos uma mensagem do Portal SIR para criar outra senha. Olhe também o lixo eletrônico.'; m.classList.add('lg-msg-info'); } };
     if(m){ m.textContent = 'Enviando… pode levar uns segundos.'; m.classList.add('lg-msg-info'); }
     const pelaFirebase = ()=>NUVEM.auth.sendPasswordResetEmail(em).then(()=>{ if(m) m.textContent = 'Se o e-mail tiver cadastro, chega uma mensagem para criar outra senha. Olhe também o lixo eletrônico.'; }).catch(()=>{ if(m) m.textContent = 'Não foi possível enviar agora. Tente de novo.'; });
@@ -7379,6 +7428,7 @@ document.addEventListener('click', (ev)=>{
   if(a==='ac-zerar'){ if(ehAdmin()) modalZerarAcesso(v); return; }
   if(a==='ac-msg'){ if(ehAdmin()) modalMensagemAcesso([], [], ''); return; }
   if(a==='ac-mail'){ if(ehAdmin()) abrirEmailAcesso(v); return; }
+  if(a==='ac-convite'){ if(ehAdmin()) enviarConvites(v, el); return; }
   if(a==='ac-copiar-mails'){ const l = (UI.acMsg&&UI.acMsg.emails)||[]; (navigator.clipboard ? navigator.clipboard.writeText(l.join('; ')) : Promise.reject()).then(()=>toast(`${l.length} e-mails copiados. Cole no campo Cco.`)).catch(()=>toast('Não consegui copiar.')); return; }
   if(a==='ac-copiar'){ const t = $('#ac-txt'); if(t){ (navigator.clipboard ? navigator.clipboard.writeText(t.value) : Promise.reject()).then(()=>toast('Mensagem copiada')).catch(()=>{ t.select(); document.execCommand('copy'); toast('Mensagem copiada'); }); } return; }
   if(a==='ac-todos'){ document.querySelectorAll('.ac-tab input[name=sel]').forEach(c=>{ c.checked = el.checked; }); return; }
@@ -7616,6 +7666,7 @@ document.addEventListener('submit', (ev)=>{
   if(tipo==='lg-entrar'){ entrarPortal(f, fd); return; }
   if(tipo==='lg-pedir'){ pedirAcesso(f, fd); return; }
   if(tipo==='lg-trocar'){ trocarSenha(f, fd); return; }
+  if(tipo==='lg-termo'){ aceitarTermo(f, fd); return; }
   if(tipo==='lg-novasenha'){ novaSenhaPorLink(f, fd); return; }
   if(tipo==='ac-criar'){ criarAcessos(f); return; }
   if(tipo==='ia-ajuste'){ salvarLimitesIA(f, fd); return; }
