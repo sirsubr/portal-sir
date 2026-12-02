@@ -1650,7 +1650,9 @@ function consultasNuvem(eu){
     add('reunioes', col('reunioes').where('unidade_id','==',CONFIG.raiz)); add('contatos', col('contatos').where('unidade_id','==',CONFIG.raiz));
     add('entrada_planner', col('entrada_planner').where('unidade_id','==',eu.unidade_id));
   } else {
-    unid.forEach(c=>add(c, col(c).where('unidade_id','==',eu.unidade_id)));
+    /* equipe e leitura: demandas só as atribuídas (vêm em seguirMinhas); a coordenação vê todas da unidade */
+    const soMinhas = ['equipe','leitura'].includes(eu.papel);
+    unid.filter(c=>!soMinhas || !['entregas','atribuicoes','registros','fila_planner'].includes(c)).forEach(c=>add(c, col(c).where('unidade_id','==',eu.unidade_id)));
     add('contatos', col('contatos').where('unidade_id','==',CONFIG.raiz));
     add('atribuicoes', col('atribuicoes').where('usuario_id','==',uid));
   }
@@ -1668,30 +1670,59 @@ async function abrirNuvem(eu){
   DB = {}; Object.keys(SCHEMA).forEach(t=>{ DB[t] = []; }); COLS_NUVEM.forEach(c=>{ DB[c] = DB[c] || []; NUVEM.snap[c] = new Map(); });
   UI.usuarioId = eu.id; NUVEM.mapas = {};
   const qs = consultasNuvem(eu);
-  await Promise.all(qs.map(([c, ref], i)=>new Promise((ok)=>{
-    const chave = c+'|'+i; let primeira = true;
-    const off = ref.onSnapshot((snap)=>{
-      const mm = new Map(); snap.forEach(d=>mm.set(d.id, {id:d.id, ...d.data()}));
-      const velho = NUVEM.mapas[chave] || new Map();
-      NUVEM.mapas[chave] = mm; mm.forEach((d,id)=>{ if(!(NUVEM.pend[c]||new Set()).has(id)) NUVEM.snap[c].set(id, JSON.stringify(d)); });
-      /* apagado por outra pessoa: sai também da memória de comparação */
-      velho.forEach((d,id)=>{ if(!mm.has(id) && !Object.entries(NUVEM.mapas).some(([k,x])=>k.split('|')[0]===c && x.has(id)) && !(NUVEM.pend[c]||new Set()).has(id)) NUVEM.snap[c].delete(id); });
-      remontar(c);
-      if(primeira){ primeira = false; ok(); } else agendarRender();
-    }, (e)=>{ console.warn('Sem acesso a', c, e.code||e); NUVEM.mapas[chave] = new Map(); if(primeira){ primeira = false; ok(); } });
-    NUVEM.ouvintes.push(off);
-  })));
-  /* demandas de outras coordenações em que a pessoa está atribuída (apoio) */
-  if(!['admin','superintendente','diretora'].includes(eu.papel)){
-    const ids = [...new Set(DB.atribuicoes.filter(a=>a.usuario_id===eu.id).map(a=>a.entrega_id))].filter(id=>!DB.entregas.some(e=>e.id===id));
-    for(const id of ids){ try{ const d = await NUVEM.fs.collection('entregas').doc(id).get(); if(d.exists){ const x = {id:d.id, ...d.data()}; DB.entregas.push(x); NUVEM.snap.entregas.set(x.id, JSON.stringify(x)); } }catch(e){} }
-  }
+  await Promise.all(qs.map(([c, ref], i)=>ouvir(c, ref, c+'|'+i).pronto));
+  NUVEM.minhas = new Map();
+  await seguirMinhas();
   NUVEM.pronto = true;
   if(!U(CONFIG.raiz) && eu.papel!=='admin'){ telaLogin('erro', 'O portal ainda está sendo configurado. Tente mais tarde.'); return; }
   document.body.classList.remove('sem-sessao'); $('#tela-login')?.remove();
   denormalizar(); render(); montarChat();
 }
-function pararOuvintes(){ NUVEM.ouvintes.forEach(f=>{ try{ f(); }catch(e){} }); NUVEM.ouvintes = []; NUVEM.pronto = false; }
+/* Um ouvinte do Firestore: consulta ou documento. Cada um guarda o que trouxe em NUVEM.mapas[chave]. */
+function ouvir(c, ref, chave){
+  let primeira = true, ok; const pronto = new Promise(r=>{ ok = r; });
+  const off = ref.onSnapshot((snap)=>{
+    const mm = new Map();
+    if(typeof snap.forEach==='function') snap.forEach(d=>mm.set(d.id, {id:d.id, ...d.data()}));
+    else if(snap.exists) mm.set(snap.id, {id:snap.id, ...snap.data()});
+    const velho = NUVEM.mapas[chave] || new Map();
+    NUVEM.mapas[chave] = mm; mm.forEach((d,id)=>{ if(!(NUVEM.pend[c]||new Set()).has(id)) NUVEM.snap[c].set(id, JSON.stringify(d)); });
+    /* apagado por outra pessoa (ou fora do alcance): sai da tela e, depois, da memória de comparação
+       (nessa ordem; ao contrário o portal acharia que é um documento novo e gravaria de volta) */
+    const saiu = [...velho.keys()].filter(id=>!mm.has(id) && !Object.entries(NUVEM.mapas).some(([k,x])=>k.split('|')[0]===c && x.has(id)) && !(NUVEM.pend[c]||new Set()).has(id));
+    remontar(c);
+    saiu.forEach(id=>{ DB[c] = DB[c].filter(d=>d.id!==id); NUVEM.snap[c].delete(id); });
+    if(primeira){ primeira = false; ok(); } else { agendarRender(); if(c==='atribuicoes' && NUVEM.pronto) seguirMinhas(); }
+  }, (e)=>{
+    /* perdeu o acesso (ex.: a pessoa foi tirada da tarefa): o que vinha daqui sai da tela */
+    if(!/^\w+\|m:/.test(chave) || primeira) console.warn('Sem acesso a', c, e.code||e);
+    const velho = NUVEM.mapas[chave] || new Map(); NUVEM.mapas[chave] = new Map();
+    velho.forEach((d,id)=>{ if(!Object.entries(NUVEM.mapas).some(([k,x])=>k.split('|')[0]===c && x.has(id))) NUVEM.snap[c].delete(id); });
+    DB[c] = (DB[c]||[]).filter(d=>!velho.has(d.id) || Object.entries(NUVEM.mapas).some(([k,x])=>k.split('|')[0]===c && x.has(d.id)));
+    if(primeira){ primeira = false; ok(); } else { remontar(c); agendarRender(); if(c==='atribuicoes' && NUVEM.pronto) seguirMinhas(); }
+  });
+  NUVEM.ouvintes.push(off);
+  return {off, pronto};
+}
+/* Demandas em que a pessoa está atribuída e que não vieram pela unidade: para a equipe, todas
+   (ela só vê as suas); para a coordenação, as de apoio em outra coordenação. Entram e saem ao vivo. */
+async function seguirMinhas(){
+  const eu = EU(); if(!eu || !NUVEM.minhas || ['admin','superintendente','diretora'].includes(eu.papel)) return;
+  const soMinhas = ['equipe','leitura'].includes(eu.papel);
+  const daUnidade = new Set(Object.entries(NUVEM.mapas).filter(([k])=>/^entregas\|\d+$/.test(k)).flatMap(([,m])=>[...m.keys()]));
+  const quero = new Set(DB.atribuicoes.filter(a=>a.usuario_id===eu.id).map(a=>a.entrega_id).filter(id=>soMinhas || !daUnidade.has(id)));
+  const fs = NUVEM.fs, novas = [];
+  NUVEM.minhas.forEach((x, eid)=>{ if(quero.has(eid)) return;
+    x.forEach(o=>{ try{ o.off(); }catch(e){} }); NUVEM.minhas.delete(eid);
+    ['entregas','registros','atribuicoes'].forEach(c=>{ delete NUVEM.mapas[c+'|m:'+eid]; remontar(c); }); agendarRender(); });
+  quero.forEach(eid=>{ if(NUVEM.minhas.has(eid)) return;
+    const l = [ouvir('entregas', fs.collection('entregas').doc(eid), 'entregas|m:'+eid),
+      ouvir('registros', fs.collection('registros').where('entrega_id','==',eid), 'registros|m:'+eid),
+      ouvir('atribuicoes', fs.collection('atribuicoes').where('entrega_id','==',eid), 'atribuicoes|m:'+eid)];
+    NUVEM.minhas.set(eid, l); novas.push(...l.map(o=>o.pronto)); });
+  if(novas.length){ await Promise.all(novas); agendarRender(); }
+}
+function pararOuvintes(){ NUVEM.ouvintes.forEach(f=>{ try{ f(); }catch(e){} }); NUVEM.ouvintes = []; NUVEM.pronto = false; NUVEM.minhas = null; }
 function agendarRender(){
   clearTimeout(NUVEM.tr); NUVEM.tr = setTimeout(()=>{
     const a = document.activeElement;
@@ -2315,7 +2346,7 @@ const noUniverso = (id)=>desc(CONFIG.raiz).includes(id);
 function caminho(id){ const c=[]; let u=U(id); while(u){ c.unshift(u); if(u.id===CONFIG.raiz) break; u=U(u.pai_id); } return c; }
 const folhas = (id)=>desc(id).filter(x=>!filhos(x).length);
 const corDe = (id)=>{ const u=[...caminho(id)].reverse().find(x=>x.cor); return u?`var(--c-${u.cor})`:'var(--accent)'; };
-const entregasDe = (id)=>{ const ids=desc(id); return DB.entregas.filter(e=>ids.includes(e.unidade_id)); };
+const entregasDe = (id)=>{ const ids=desc(id); return DB.entregas.filter(e=>ids.includes(e.unidade_id) && (!soAtribuidas() || podeVerEntrega(e))); };
 const pastasDe = (id)=>DB.pastas.filter(p=>p.unidade_id===id);
 const docsDe = (pid)=>DB.documentos.filter(d=>d.pasta_id===pid);
 const registrosDe = (eid)=>DB.registros.filter(r=>r.entrega_id===eid).sort((a,b)=>b.data.localeCompare(a.data));
@@ -2814,7 +2845,7 @@ function viewPastas(id){
 }
 
 function viewPasta(p){
-  const l = DB.entregas.filter(e=>e.pasta_id===p.id), all = docsDe(p.id);
+  const l = DB.entregas.filter(e=>e.pasta_id===p.id && (!soAtribuidas() || podeVerEntrega(e))), all = docsDe(p.id);
   const docs = all.filter(d=>d.tipo!=='Painel'&&d.tipo!=='Sistema'), pain = all.filter(d=>d.tipo==='Painel'||d.tipo==='Sistema');
   const pc = podeConhecimento(p.unidade_id);
   const docRow = (d)=>`<div class="doc ${docOk(d)?'':'pend'}"><span class="ty">${esc(d.tipo)}</span>
@@ -6276,7 +6307,7 @@ const PARADAS = new Set('o a os as de da do das dos e em no na nos nas um uma pa
 const palavras = (t)=>nrm(t).split(' ').filter(w=>w.length>2 && !PARADAS.has(w));
 function escopoAssist(){
   const eu = EU(), ids = new Set(visiveis());
-  const ent = DB.entregas.filter(e=>ids.has(e.unidade_id) || atribuidosDe(e.id).includes(eu.id));
+  const ent = DB.entregas.filter(e=>(ids.has(e.unidade_id) && !soAtribuidas()) || atribuidosDe(e.id).includes(eu.id));
   const verInterno = (uid)=>ids.has(uid) && !(ehSuper() && U(uid)?.tipo==='coordenacao');
   return {eu, ent, minhas: ent.filter(e=>atribuidosDe(e.id).includes(eu.id)),
     pastas: DB.pastas.filter(p=>verInterno(p.unidade_id)), procs: DB.procedimentos.filter(p=>verInterno(p.unidade_id)),
@@ -6600,7 +6631,9 @@ const podeGerir = (uid)=>(ehDiretora() && podeVer(uid)) || ehCoordDe(uid);
 const atribuidosDe = (eid)=>DB.atribuicoes.filter(a=>a.entrega_id===eid).map(a=>a.usuario_id);
 const podeEditarEntrega = (e)=>podeGerir(e.unidade_id) || atribuidosDe(e.id).includes(EU().id);
 /* Apoio: entrega de outra coordenação atribuída à pessoa. Ela vê só essa entrega. */
-const podeVerEntrega = (e)=>!!e && (podeVer(e.unidade_id) || atribuidosDe(e.id).includes(EU().id));
+/* equipe e leitura: só as demandas em que estão atribuídas (pode haver tarefa sigilosa); a chefia vê todas */
+const soAtribuidas = ()=>['equipe','leitura'].includes(EU()?.papel);
+const podeVerEntrega = (e)=>!!e && ((podeVer(e.unidade_id) && !soAtribuidas()) || atribuidosDe(e.id).includes(EU().id));
 const meuApoio = ()=>DB.entregas.filter(e=>!podeVer(e.unidade_id) && atribuidosDe(e.id).includes(EU().id));
 const ehApoio = (uid, e)=>{ const u = DB.usuarios.find(x=>x.id===uid); return u && u.unidade_id!==e.unidade_id && !['diretora','superintendente'].includes(u.papel); };
 const podeConhecimento = (uid)=>podeGerir(uid) || (EU().papel==='equipe' && EU().unidade_id===uid);
