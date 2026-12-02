@@ -1561,6 +1561,9 @@ body.sem-sessao #chat-btn, body.sem-sessao .chat-fab, body.sem-sessao .chat{disp
 .ac-outlook summary{cursor:pointer;font-weight:600;font-size:13.5px}
 .ac-outlook[open]{gap:12px}
 .ok-txt{color:var(--ok,#1f7a4d)}
+.as-man{font-size:13px;line-height:1.5}
+.as-man ol,.as-man ul{margin:4px 0 8px;padding-left:18px}
+.as-man li{margin:2px 0}
 </style>
 </head>
 <body>
@@ -6459,6 +6462,35 @@ function achar(lista, q, campos){
   return lista.map(x=>{ let pt = 0; campos.forEach(([c, peso])=>{ const t = ' '+nrm(typeof c==='function'?c(x):x[c])+' '; ws.forEach(w=>{ if(t.includes(' '+w)) pt += peso; }); }); return [x, pt]; })
     .filter(([,pt])=>pt>0).sort((a,b)=>b[1]-a[1]).map(([x])=>x);
 }
+/* Perguntas frequentes de "como faço": chaves são começos de palavra (4 letras), para pegar crio/criar/criação */
+const FAQ_PORTAL = [
+  {k:['foto','perf','resu','tele','celu','apel','cham'], t:'Seu perfil e a sua foto', h:'Clique na sua foto (ou nas suas iniciais), no alto do menu à esquerda. Lá você troca a foto, escreve o que faz (aparece no Quem é quem), põe o telefone e o nome como quer ser chamado(a).'},
+  {k:['past','pasta'], t:'Pastas', h:'Na sua coordenação, abra a aba <b>Pastas e documentos</b> e clique em <b>Nova pasta</b>. Excluir uma pasta é só com a coordenação ou a direção (o botão <b>Excluir pasta</b> fica dentro dela).'},
+  {k:['anex','docu','arqu','link','shar','driv','subi'], t:'Anexar um documento', h:'Abra a pasta e, em <b>Documentos</b>, escreva o nome, cole o link (SharePoint, Drive, site) ou escolha o arquivo, e clique em <b>Adicionar</b>. Até 10 MB. Nunca anexe documento com dados de pacientes ou CPF.'},
+  {k:['senh','esqu','login','entr','acess'], t:'Senha e acesso', h:'Esqueceu a senha? Na tela de entrar, escreva o seu e-mail e clique em <b>Esqueci a senha</b>: chega um e-mail do Portal SIR para criar outra (olhe também o lixo eletrônico). Para sair, use <b>Sair</b>, no alto à direita.'},
+  {k:['agen','outl','goog','cale','comp','ical'], t:'Trazer a sua agenda', h:'Em <b>Meu dia</b>, no quadro <b>Trazer a agenda do Outlook ou do Google</b>, cole o link ICS (Outlook) ou o endereço secreto iCal (Google). O portal lê os próximos 30 dias e atualiza sozinho uma vez por dia.'},
+  {k:['lemb','what','zap','mens'], t:'Lembrete no WhatsApp', h:'Em <b>Meu dia</b>, no quadro do lembrete, clique em <b>Ajustar</b> para escolher o horário e o número. <b>Ver como fica</b> mostra a mensagem antes.'},
+  {k:['atri','resp','dist','passa','pess','equi'], t:'Atribuir alguém a uma entrega', h:'Quem atribui é a coordenação: abra a entrega e escolha a pessoa em <b>Atribuir pessoa da equipe</b>. A pessoa recebe aviso no sininho e a entrega aparece no Meu dia dela. Quem é da equipe vê só as entregas em que está atribuído(a).'},
+  {k:['come','marc','menc','avis','escr','histo','conv'], t:'Comentar e marcar alguém', h:'Abra a entrega e escreva no <b>Histórico</b>. Para avisar alguém, escreva <b>@</b> e o nome. Comentam quem está na tarefa e a chefia. Os avisos chegam no sininho, no alto à direita.'},
+  {k:['anda','stat','perc','conc','atua','prog'], t:'Atualizar o andamento', h:'Abra a entrega e ajuste o status e o percentual. Se algo estiver travando, marque o <b>impedimento</b> e explique no histórico.'},
+  {k:['plan','card','buck'], t:'Cards do Planner', h:'Os cards do Planner que caem na sua coordenação aparecem na esteira com a etiqueta <b>Planner</b>. Quem atualiza o Planner é só a superintendência; você registra o andamento no portal.'},
+  {k:['quem','orga','cont','tele'], t:'Quem é quem', h:'Em <b>Guia de chegada › Quem é quem</b> fica o organograma: clique numa diretoria para abrir as coordenações e numa pessoa para ver o que ela faz, o e-mail e o telefone.'},
+  {k:['escu','tema','noit','cor'], t:'Tema escuro', h:'Clique na lua, no alto à direita, para trocar entre claro e escuro.'},
+  {k:['pass','tour','balo','tutor'], t:'Passeio de boas-vindas', h:'Para rever os balões que explicam o portal, abra o <b>Manual do portal</b> e clique em <b>Rever o passeio</b>.'},
+];
+function buscaFAQ(texto){
+  const ws = nrm(texto).split(' ').filter(w=>w.length>3 && !['como','para','onde','minha','minhas','meus','pelo','pela','fazer','faco','posso','consigo','quero','voce','esse','essa','isso'].includes(w)).map(w=>w.slice(0,4)); if(!ws.length) return [];
+  return FAQ_PORTAL.map(f=>({t:f.t, h:f.h, p:ws.filter(w=>f.k.some(k=>k.startsWith(w) || w.startsWith(k))).length})).filter(f=>f.p>0).sort((a,b)=>b.p-a.p).slice(0,2);
+}
+/* Procura no Manual do perfil da pessoa: devolve as seções que mais batem com a pergunta */
+function buscaManual(texto, max){
+  const m = MANUAIS[EU().papel] || MANUAIS.equipe, ws = palavras(texto).map(w=>w.length>5 ? w.slice(0, w.length-2) : w); if(!ws.length) return [];
+  const secs = [...m.corpo().join('').matchAll(/<section class="priv-sec"><h2>([\s\S]*?)<\/h2><div class="prose">([\s\S]*?)<\/div><\/section>/g)]
+    .map(x=>({t:x[1], h:x[2], nt:nrm(x[1].replace(/<[^>]+>/g,' ')), nh:nrm(x[2].replace(/<[^>]+>/g,' '))}));
+  secs.forEach(x=>{ x.p = ws.reduce((a,w)=>a + (x.nt.includes(w)?4:0) + Math.min(3, (x.nh.split(w).length-1)), 0); });
+  return secs.filter(x=>x.p>=3).sort((a,b)=>b.p-a.p).slice(0, max||2);
+}
+const respManual = (secs)=>`${secs.map(x=>`<p><b>${x.t}</b></p><div class="as-man">${x.h}</div>`).join('')}<p><button class="as-link" data-act="as-manual">Abrir o Manual do portal</button></p>`;
 function respostaLocal(texto){
   respostaLocal.conhecida = true;
   const q = nrm(texto), S = escopoAssist(), eu = S.eu, abertas = S.ent.filter(e=>e.status!=='concluida');
@@ -6471,6 +6503,20 @@ function respostaLocal(texto){
     const ach = achar(S.ent, alvo, [['titulo',3],['descricao',1],[e=>P(e.pasta_id)?.nome,1]]);
     if(ach.length){ const e = ach[0], r = ultimoRegistro(e);
       return `<p><b>${esc(e.titulo)}</b></p><ul class="as-lista">${itemEnt(e).replace(/^<li>[\s\S]*?<\/button>/,'<li>')}</ul><p>Andamento: <b class="num">${e.percentual||0}%</b>${e.em_validacao&&sim(e.em_validacao)?' · em validação':''}.</p>${r?`<p class="note">Último registro (${esc(fmt(r.data))}, ${esc(r.autor||'')}): ${esc(String(r.texto||'').slice(0,240))}</p>`:''}<p><button class="mini" data-act="abrir" data-id="${e.id}">Abrir a entrega</button></p>${ach.length>1?`<p class="note">Também achei: ${ach.slice(1,4).map(x=>`<button class="as-link" data-act="abrir" data-id="${x.id}">${esc(x.titulo)}</button>`).join(' · ')}</p>`:''}`; }
+  }
+  /* sobre o próprio assistente e o portal */
+  if(tem(/(como|oque|o que) (voce|vc|o assistente|tu) (funciona|faz|sabe|responde)|quem (e|eh) (voce|vc)|o que (eu )?(posso|consigo) (te )?perguntar|^(ajuda|help|socorro)$|como (te|lhe) uso|como usar (voce|vc|o assistente)/))
+    return `<p>Eu sou o Assistente do portal. Respondo <b>só com o que você já pode ver no portal</b>, sem mandar nada para fora e sem inventar: as suas entregas, prazos, quem cuida de cada assunto, os "Como fazemos" e o Manual.</p>
+      <p><b>Dá para perguntar, por exemplo:</b></p><ul class="as-lista">${(SUGESTOES_PERFIL[eu.papel]||SUGESTOES_PERFIL.equipe).map(x=>`<li><button class="as-link" data-act="chat-sug" data-v="${esc(x)}">${esc(x)}</button></li>`).join('')}<li>Como faço para anexar um documento?</li><li>Onde vejo os cards do Planner?</li></ul>
+      <p class="note">Escreva do seu jeito, com as palavras principais. Se eu não souber, digo, e você pode abrir o Manual.</p>`;
+  if(tem(/(como funciona|para que serve|pra que serve|o que e) (o |este |esse )?(portal|sistema|site)/)){
+    const sx = buscaManual('tela inicial menu', 1);
+    return `<p>O Portal SIR junta num lugar só as entregas, o Planner, as pastas e os contatos da superintendência, das diretorias e das coordenações. Cada pessoa vê o que lhe cabe: a chefia vê toda a sua área; a equipe vê as entregas em que está atribuída.</p>${sx.length?respManual(sx):'<p><button class="as-link" data-act="as-manual">Abrir o Manual do portal</button></p>'}`;
+  }
+  /* "como faço…", "onde…", "dá para…": procura no Manual */
+  if(tem(/^(como|onde|aonde|o que e|o que significa|pra que|para que|da pra|da para|tem como|consigo|posso|cade|qual o botao)/)){
+    const fq = buscaFAQ(texto); if(fq.length) return respManual(fq.slice(0, fq[1] && fq[1].p===fq[0].p ? 2 : 1));
+    const sx = buscaManual(texto); if(sx.length && sx[0].p>=5) return respManual(sx);
   }
   if(tem(/\bhoje\b/)){
     const h = hojeISO(), ve = S.minhas.filter(e=>e.status!=='concluida' && e.prazo===h), atr = S.minhas.filter(atrasada).sort(porPrazo);
@@ -6520,6 +6566,7 @@ function respostaLocal(texto){
   respostaLocal.conhecida = false;
   const e1 = achar(S.ent, texto, [['titulo',3],['descricao',1],[e=>P(e.pasta_id)?.nome,1]]).slice(0,5), p1 = achar(S.pastas, texto, [['nome',3],['descricao',1]]).slice(0,3), c1 = achar(S.procs, texto, [['titulo',3]]).slice(0,3);
   if(e1.length || p1.length || c1.length) return `<p>Achei isto no portal:</p>${e1.length?`<ul class="as-lista">${e1.map(itemEnt).join('')}</ul>`:''}${p1.length?`<p><b>Pastas</b>: ${p1.map(p=>`<button class="as-link" data-act="irpasta" data-u="${p.unidade_id}" data-v="${p.id}">${esc(p.nome)}</button>`).join(' · ')}</p>`:''}${c1.length?`<p><b>Como fazemos</b>: ${c1.map(p=>esc(p.titulo)).join(' · ')}</p>`:''}`;
+  { const fq = buscaFAQ(texto); if(fq.length) return respManual(fq.slice(0,1)); const sx = buscaManual(texto); if(sx.length) return `<p>No Manual do portal:</p>${respManual(sx)}`; }
   return `<p>Ainda não sei responder isso. Eu respondo com o que está no portal, por exemplo:</p><ul class="as-lista">${(SUGESTOES_PERFIL[eu.papel]||SUGESTOES_PERFIL.equipe).map(x=>`<li><button class="as-link" data-act="chat-sug">${esc(x)}</button></li>`).join('')}<li>Como está “nome da entrega”?</li><li>Quem procuro para um assunto?</li><li>Como fazemos uma atividade?</li></ul>`;
 }
 
@@ -7429,6 +7476,7 @@ document.addEventListener('click', (ev)=>{
   if(a==='tour-volta'){ if(TOUR.i) TOUR.i--; mostrarPassoTour(); return; }
   if(a==='tour-fim'){ fimTour(); return; }
   if(a==='tour-rever'){ location.hash = ''; setTimeout(iniciarTour, 300); return; }
+  if(a==='as-manual'){ location.hash = '#manual'; return; }
   if(a==='ac-zerar'){ if(ehAdmin()) modalZerarAcesso(v); return; }
   if(a==='ac-msg'){ if(ehAdmin()) modalMensagemAcesso([], [], ''); return; }
   if(a==='ac-mail'){ if(ehAdmin()) abrirEmailAcesso(v); return; }
