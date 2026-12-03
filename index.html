@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Portal SIR</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d1b21'/%3E%3Cpath d='M5 10.5A2.5 2.5 0 0 1 7.5 8h5.3l2.6 3H24.5A2.5 2.5 0 0 1 27 13.5v9a2.5 2.5 0 0 1-2.5 2.5h-17A2.5 2.5 0 0 1 5 22.5z' fill='%23c9a45c'/%3E%3Cpath d='M5 14h22v8.5a2.5 2.5 0 0 1-2.5 2.5h-17A2.5 2.5 0 0 1 5 22.5z' fill='%23e3c47f'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -1747,8 +1748,8 @@ function ouvir(c, ref, chave){
   let primeira = true, ok; const pronto = new Promise(r=>{ ok = r; });
   const off = ref.onSnapshot((snap)=>{
     const mm = new Map();
-    if(typeof snap.forEach==='function') snap.forEach(d=>mm.set(d.id, {id:d.id, ...d.data()}));
-    else if(snap.exists) mm.set(snap.id, {id:snap.id, ...snap.data()});
+    if(typeof snap.forEach==='function') snap.forEach(d=>{ const x = d.data(); if(c==='entregas' && x.descartada==='SIM') return; mm.set(d.id, {id:d.id, ...x}); });
+    else if(snap.exists && !(c==='entregas' && snap.data().descartada==='SIM')) mm.set(snap.id, {id:snap.id, ...snap.data()});
     const velho = NUVEM.mapas[chave] || new Map();
     NUVEM.mapas[chave] = mm; mm.forEach((d,id)=>{ if(!(NUVEM.pend[c]||new Set()).has(id)) NUVEM.snap[c].set(id, JSON.stringify(d)); });
     /* apagado por outra pessoa (ou fora do alcance): sai da tela e, depois, da memória de comparação
@@ -2500,6 +2501,8 @@ const noUniverso = (id)=>desc(CONFIG.raiz).includes(id);
 function caminho(id){ const c=[]; let u=U(id); while(u){ c.unshift(u); if(u.id===CONFIG.raiz) break; u=U(u.pai_id); } return c; }
 const folhas = (id)=>desc(id).filter(x=>!filhos(x).length);
 const corDe = (id)=>{ const u=[...caminho(id)].reverse().find(x=>x.cor); return u?`var(--c-${u.cor})`:'var(--accent)'; };
+/* Superintendente: as demandas que ficam na SIR sem estar com ela (ex.: da assessoria do subsecretário) podem sair da vista */
+const soMinhasSir = (l)=>ehSuper() && UI.soMinhasSir!==false ? l.filter(e=>e.unidade_id!==CONFIG.raiz || atribuidosDe(e.id).includes(EU().id)) : l;
 const entregasDe = (id)=>{ const ids=desc(id); return DB.entregas.filter(e=>ids.includes(e.unidade_id) && (!soAtribuidas() || podeVerEntrega(e))); };
 const pastasDe = (id)=>DB.pastas.filter(p=>p.unidade_id===id);
 const docsDe = (pid)=>DB.documentos.filter(d=>d.pasta_id===pid);
@@ -2537,7 +2540,7 @@ function ordenarAtencao(a,b){ const r=(e)=>atrasada(e)?0:e.impedimento?1:sim(e.p
 const $ = (s)=>document.querySelector(s);
 const esc = (s)=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function toast(msg){ const t=document.createElement('div'); t.className='toast'; t.textContent=msg; document.body.appendChild(t); setTimeout(()=>t.remove(),2600); }
-const UI = {perfil:'equipe', tab:'geral', pasta:null, proxPasta:null, filtroPasta:'', filtroStatus:'', filtroPrior:'', relEscopo:CONFIG.raiz, relModo:'completo'};
+const UI = {soMinhasSir:true, perfil:'equipe', tab:'geral', pasta:null, proxPasta:null, filtroPasta:'', filtroStatus:'', filtroPrior:'', relEscopo:CONFIG.raiz, relModo:'completo'};
 try{ UI.usuarioId = localStorage.getItem(CONFIG.chave+'-usuario') || 'usu-dir'; }catch(e){ UI.usuarioId = 'usu-dir'; }
 if(!NUVEM.on && !DB.usuarios.some(u=>u.id===UI.usuarioId)) UI.usuarioId = (DB.usuarios.find(u=>u.papel==='admin')||DB.usuarios[0]||{}).id;
 
@@ -2854,7 +2857,7 @@ function painelSemResp(id){
     <div class="rows rows-2col">${l.map(e=>linhaEntrega(e,false)).join('')}</div></section>`;
 }
 function viewSuper(){
-  const raiz = U(CONFIG.raiz), dirs = filhos(CONFIG.raiz), todas = entregasDe(CONFIG.raiz), k = indicadoresDe(todas);
+  const raiz = U(CONFIG.raiz), dirs = filhos(CONFIG.raiz), todas = soMinhasSir(entregasDe(CONFIG.raiz)), k = indicadoresDe(todas);
   const prior = todas.filter(e=>e.status!=='concluida' && sim(e.prioridade_diretoria)).sort((a,b)=>a.prazo.localeCompare(b.prazo));
   const aten = todas.filter(e=>atrasada(e) || (e.status!=='concluida' && e.impedimento)).sort(ordenarAtencao);
   return `<div class="head"><div><div class="eyebrow">Visão da superintendência</div><h1>${esc(raiz.sigla)}: como estão as diretorias</h1>
@@ -2970,7 +2973,7 @@ function viewGeral(id){
 }
 
 function viewEsteira(id){
-  let l = entregasDe(id);
+  let l = entregasDe(id); const naSir = ehSuper() && id===CONFIG.raiz, tot = l.length; if(naSir) l = soMinhasSir(l);
   if(UI.filtroPasta) l = l.filter(e=>e.pasta_id===UI.filtroPasta);
   if(UI.filtroPrior) l = l.filter(e=>UI.filtroPrior==='pd' ? sim(e.prioridade_diretoria) : e.prioridade===UI.filtroPrior);
   const colunas = DB.status.filter(s=>!UI.filtroStatus || s.id===UI.filtroStatus);
@@ -2979,6 +2982,7 @@ function viewEsteira(id){
       <label for="f-pasta">Pasta <select id="f-pasta" data-act="filtro"><option value="">Todas</option>${pastasDe(id).map(p=>`<option value="${p.id}" ${UI.filtroPasta===p.id?'selected':''}>${esc(p.nome)}</option>`).join('')}</select></label>
       <label for="f-status">Status <select id="f-status" data-act="filtro-status"><option value="">Todos</option>${DB.status.map(s=>`<option value="${s.id}" ${UI.filtroStatus===s.id?'selected':''}>${esc(s.nome)}</option>`).join('')}</select></label>
       <label for="f-prior">Prioridade <select id="f-prior" data-act="filtro-prior"><option value="">Todas</option>${DB.prioridades.map(s=>`<option value="${s.id}" ${UI.filtroPrior===s.id?'selected':''}>${esc(s.nome)}</option>`).join('')}<option value="pd" ${UI.filtroPrior==='pd'?'selected':''}>★ Prioridade da diretoria</option></select></label>
+      ${naSir?`<label class="chk"><input type="checkbox" data-act="so-minhas-sir" ${UI.soMinhasSir!==false?'checked':''}> Da SIR, só as atribuídas a mim${UI.soMinhasSir!==false && tot>l.length?` <span class="note">(${tot-l.length} escondida${tot-l.length>1?'s':''})</span>`:''}</label>`:''}
       ${algum?'<button class="btn small" data-act="limpar-filtros">Limpar filtros</button>':''}</div>
       <div class="legend legenda-esteira"><span><i style="background:var(--crit)"></i>Alta</span><span><i style="background:var(--warn)"></i>Média</span><span><i style="background:#9aa8ae"></i>Baixa</span><span><span class="star">★</span> Prioridade da diretoria</span></div>
     <div class="board" style="${colunas.length===1?'grid-template-columns:minmax(260px,520px)':''}">${colunas.map(s=>{const col=l.filter(e=>e.status===s.id).sort((a,b)=>a.prazo.localeCompare(b.prazo)); return `
@@ -7230,7 +7234,7 @@ function modalEntrega(id){
     ${blocoPlannerDetalhes(e)}
     ${destinosEnc(e).length ? `<div class="enc-modal"><span class="note">Está na <b>${esc(u.sigla)}</b>.</span>${ctlEncaminhar(e)}</div>` : ''}
     ${e.descricao||e.ref_externa?`<div class="origem">${e.ref_externa?`<span class="note">${esc(e.ref_externa)}</span>`:''}${e.descricao?`<p>${esc(e.descricao).replace(/\n/g,'<br>')}</p>`:''}</div>`:''}
-    <div class="actions" style="justify-content:flex-start"><button class="btn" data-act="resumo" data-id="${e.id}">Resumo para responder</button>${e.planner_id && podeRegistrarPauta(e)?`<button class="btn" data-act="cc-abrir" data-id="${e.id}">Colar o chat do Planner</button>`:''}
+    <div class="actions" style="justify-content:flex-start"><button class="btn" data-act="resumo" data-id="${e.id}">Resumo para responder</button>${ehSuper() && e.unidade_id===CONFIG.raiz?`<button class="btn danger" data-act="excluir-card" data-v="${e.id}" title="Tira o card do portal. No Planner ele continua.">Excluir card</button>`:''}${e.planner_id && podeRegistrarPauta(e)?`<button class="btn" data-act="cc-abrir" data-id="${e.id}">Colar o chat do Planner</button>`:''}
       ${ger && atr.filter(x=>x!==EU().id).length && e.status!=='concluida' ? `<button class="btn" data-act="aviso-entrega" data-id="${e.id}">Lembrar no WhatsApp</button>` : ''}
       ${ehDiretora()?`<button class="btn" data-act="pd" data-id="${e.id}">${sim(e.prioridade_diretoria)?'Tirar das prioridades da diretoria':'Marcar como prioridade da diretoria'}</button>`:''}</div>
     ${blocoMiniTarefas(e)}
@@ -7690,6 +7694,11 @@ document.addEventListener('click', (ev)=>{
   if(a==='boletim'){ UI.relEscopo=v; return ir('relatorios'); }
   if(a==='verproc') return modalVerProc(v);
   if(a==='novoproc') return modalProc(v, el.dataset.p);
+  if(a==='excluir-card'){ const e = E(v); if(!e || !ehSuper() || e.unidade_id!==CONFIG.raiz) return;
+    if(el.dataset.ok!=='1'){ el.dataset.ok='1'; el.textContent='Confirmar exclusão'; return; }
+    if(NUVEM.on){ e.descartada='SIM'; e.descartada_em=agoraStr(); e.descartada_por=EU().id; salvar(); }
+    else { DB.entregas = DB.entregas.filter(x=>x.id!==v); DB.atribuicoes = DB.atribuicoes.filter(x=>x.entrega_id!==v); DB.registros = DB.registros.filter(x=>x.entrega_id!==v); salvar(); }
+    fechar(); render(); toast(`"${e.titulo}" excluído. No Planner o card continua.`); return; }
   if(a==='excluir-proc'){ const p=DB.procedimentos.find(x=>x.id===v); if(!podeExcluirProc(p)) return;
     if(el.dataset.ok!=='1'){ el.dataset.ok='1'; el.textContent='Confirmar exclusão'; return; }
     DB.etapas = DB.etapas.filter(x=>x.procedimento_id!==v); DB.procedimentos = DB.procedimentos.filter(x=>x.id!==v);
@@ -7866,6 +7875,7 @@ document.addEventListener('change', (ev)=>{
   if(a==='ics-arq'){ const arq = ev.target.files[0]; if(!arq) return; if(arq.size > 3e6){ toast('Arquivo grande demais (máx. 3 MB).'); return; }
     arq.text().then(t=>{ const n = importarICS(t, 'arquivo'); if(n<0){ toast('Não encontrei compromissos nesse arquivo.'); return; }
       toast(`${n} compromisso${n===1?'':'s'} dos próximos 3 meses trazido${n===1?'':'s'} para Meu dia`); }).catch(()=>toast('Não consegui ler o arquivo.')); ev.target.value=''; }
+  if(a==='so-minhas-sir'){ UI.soMinhasSir = ev.target.checked; render(); return; }
   if(a==='filtro-status'){ UI.filtroStatus=ev.target.value; render(); }
   if(a==='filtro-prior'){ UI.filtroPrior=ev.target.value; render(); }
   if(a==='relescopo'){ UI.relEscopo=ev.target.value; render(); }
