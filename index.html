@@ -1607,6 +1607,8 @@ const CONFIG = {
   driveUrl: 'https://script.google.com/macros/s/AKfycbz9VNwWFI3BFRvErurk2Qvsyd6TmUjJxozHLgVG2o7zyh_k9EEQlaW6okv4kHF5SHHH/exec',
   // Esqueci a senha pelo Apps Script (e-mail com o visual do portal, saindo do Gmail). Se falhar, vai o e-mail do Firebase.
   senhaPeloScript: true,
+  // Apelidos de documentos para o Assistente: quem escreve o apelido acha o documento pelo nome oficial
+  apelidosDocs: {'linguicao': 'consolidado', 'linguição': 'consolidado'},
   chave: 'portal-dmps-v14',
   // Firebase do portal (Console do Firebase > Configurações do projeto > Seus apps > Web).
   // Vazio = protótipo, com os dados só neste navegador.
@@ -1676,8 +1678,9 @@ function consultasNuvem(eu){
   const unid = ['pastas','documentos','entregas','atribuicoes','registros','procedimentos','etapas','contatos','reunioes','fila_planner'];
   if(eu.papel==='admin'){ add('cargas', col('cargas').where('criado_por','==',uid)); add('solicitacoes', col('solicitacoes')); }
   else if(eu.papel==='superintendente'){
-    ['entregas','atribuicoes','registros','reunioes'].forEach(c=>add(c, col(c)));
-    ['pastas','documentos','procedimentos','etapas','contatos','fila_planner'].forEach(c=>add(c, col(c).where('unidade_id','==',CONFIG.raiz)));
+    /* a superintendência recebe tudo da SIR (pastas e documentos das coordenações também, para o Assistente achar) */
+    ['entregas','atribuicoes','registros','reunioes','pastas','documentos','procedimentos','etapas'].forEach(c=>add(c, col(c)));
+    ['contatos','fila_planner'].forEach(c=>add(c, col(c).where('unidade_id','==',CONFIG.raiz)));
     add('entrada_planner', col('entrada_planner').where('unidade_id','==',CONFIG.raiz));
   } else if(eu.papel==='diretora'){
     unid.forEach(c=>add(c, col(c).where('diretoria_id','==',eu.unidade_id)));
@@ -6442,7 +6445,7 @@ function escopoAssist(){
   const ent = DB.entregas.filter(e=>(ids.has(e.unidade_id) && !soAtribuidas()) || atribuidosDe(e.id).includes(eu.id));
   const verInterno = (uid)=>ids.has(uid) && !(ehSuper() && U(uid)?.tipo==='coordenacao');
   return {eu, ent, minhas: ent.filter(e=>atribuidosDe(e.id).includes(eu.id)),
-    pastas: DB.pastas.filter(p=>verInterno(p.unidade_id)), procs: DB.procedimentos.filter(p=>verInterno(p.unidade_id)),
+    pastas: DB.pastas.filter(p=>ehSuper() || verInterno(p.unidade_id)), procs: DB.procedimentos.filter(p=>ehSuper() || verInterno(p.unidade_id)),
     contatos: DB.contatos.filter(k=>ids.has(k.unidade_id) && (!ehSuper() || U(k.unidade_id)?.tipo!=='coordenacao')),
     nomeEscopo: ehSuper() ? 'nas diretorias' : ehDiretora() ? 'na diretoria' : eu.papel==='coordenador' ? 'na coordenação' : 'na sua coordenação'};
 }
@@ -6482,6 +6485,44 @@ function buscaFAQ(texto){
   const ws = nrm(texto).split(' ').filter(w=>w.length>3 && !['como','para','onde','minha','minhas','meus','pelo','pela','fazer','faco','posso','consigo','quero','voce','esse','essa','isso'].includes(w)).map(w=>w.slice(0,4)); if(!ws.length) return [];
   return FAQ_PORTAL.map(f=>({t:f.t, h:f.h, p:ws.filter(w=>f.k.some(k=>k.startsWith(w) || w.startsWith(k))).length})).filter(f=>f.p>0).sort((a,b)=>b.p-a.p).slice(0,2);
 }
+/* Agenda (Contatos da SUBR + pessoas do portal): acha alguém pelo nome, sigla ou setor */
+const PARADAS_AG = new Set('qual quais quem e eh o a os as de da do das dos me passa passar preciso quero saber numero telefone fone celular ramal email mail contato contatos falar com sobre setor onde fica trabalha esta e ela ele dele dela agenda masp aniversario aniversariante voip sei cargo responsavel pelo pela tem tenho encontrar achar procura procuro procurar ligar chamar'.split(' '));
+function buscaAgenda(texto){
+  const ws = nrm(texto).split(' ').filter(w=>w.length>=3 && !PARADAS_AG.has(w)); if(!ws.length) return [];
+  const pessoas = [...agSubr().map(c=>({c, nome:c.nome, sigla:c.sigla||'', setor:[c.setor, c.regional, c.cargo].filter(Boolean).join(' ')})),
+    ...pessoasAtivas().filter(u=>!agSubr().some(c=>c.email && u.email && c.email.toLowerCase()===u.email.toLowerCase())).map(u=>({u, nome:u.nome_completo||u.nome, sigla:U(u.unidade_id)?.sigla||'', setor:U(u.unidade_id)?.nome||''}))];
+  const r = pessoas.map(x=>{ const nn = nrm(x.nome).split(' '), ns = nrm(x.sigla), nt = nrm(x.setor);
+    let pt = 0, nomeHit = 0; ws.forEach(w=>{ if(nn.some(n=>n.startsWith(w))){ pt += 3; nomeHit++; } else if(ns && ns===w) pt += 2; else if(nt.includes(w)) pt += 1; });
+    return {...x, pt, nomeHit}; }).filter(x=>x.pt>=3);
+  if(!r.length) return [];
+  const max = Math.max(...r.map(x=>x.pt)); return r.filter(x=>x.pt===max).slice(0, 6);
+}
+function respAgenda(achados, texto){
+  const q = nrm(texto), so = (re)=>re.test(q);
+  const linha = (x)=>{ const c = x.c || {}, u = x.u || {}, email = c.email || u.email || '', fones = [c.ramal?`Ramal <b class="num">${esc(c.ramal)}</b>`:'', c.telefone?`Tel. ${esc(c.telefone)}`:'', c.celular?`Cel. ${esc(c.celular)}`:'', u.telefone&&!c.ramal?`Tel. ${esc(u.telefone)}`:''].filter(Boolean);
+    const onde = [c.cargo, c.setor || c.regional || x.setor, x.sigla].filter(Boolean).map(esc).join(' · ');
+    return `<li><b>${esc(x.nome)}</b>${onde?`<small>${onde}</small>`:''}<small>${fones.join(' · ') || (so(/ramal|telefone|fone|celular/) ? 'Ramal não informado na agenda' : '')}${email?`${fones.length?' · ':''}<a href="mailto:${esc(email)}">${esc(email)}</a>`:''}${c.aniversario && so(/aniversari/)?` · Aniversário ${esc(c.aniversario)}`:''}</small></li>`; };
+  return `<p>${achados.length===1?'Achei na agenda:':'Achei estas pessoas na agenda:'}</p><ul class="as-lista">${achados.map(linha).join('')}</ul><p><button class="as-link" data-act="as-agenda">Abrir os Contatos da SUBR</button></p>`;
+}
+/* Documentos das pastas que a pessoa pode ver */
+function trocaApelidos(texto){
+  let t = nrm(texto); Object.entries(CONFIG.apelidosDocs||{}).forEach(([a, nome])=>{ t = t.replace(new RegExp('\\b'+nrm(a)+'\\b','g'), nrm(nome)); }); return t;
+}
+function buscaDocs(texto, pastas){
+  texto = trocaApelidos(texto);
+  const ids = new Set(pastas.map(p=>p.id)), docs = DB.documentos.filter(d=>ids.has(d.pasta_id));
+  const num = (String(texto).match(/\d[\d.\/-]{2,}/g)||[]).map(n=>n.replace(/\D/g,''));
+  const ws = nrm(texto).replace(/\bbi\b/g,' ').split(' ').filter(w=>w.length>=4 && !/^\d+$/.test(w) && !['preciso','quero','documento','documentos','arquivo','arquivos','envia','enviar','manda','mandar','passa','link','onde','esta','pode','voce','consegue','achar','encontrar','procura','procuro','pedir','peco','eu','se','me','vc','um','uma','favor','por','tem','existe','queria','gostaria'].includes(w)).map(w=>w.slice(0, Math.max(4, w.length-1)));
+  if(!num.length && !ws.length) return [];
+  /* tipo do arquivo (planilha, painel…) ajuda mas não é obrigatório: "planilha dos pagamentos" acha o painel de pagamentos */
+  const TIPOS = ['plani','paine','tabel','relat','excel','word','pdf','dash','powe','sist','site'], obrig = ws.filter(w=>!TIPOS.some(t=>w.startsWith(t)));
+  if(!num.length && !obrig.length) return [];
+  return docs.map(d=>{ const n = nrm(d.nome), nd = String(d.nome).replace(/\D/g,''), hits = obrig.filter(w=>n.split(' ').some(x=>x.startsWith(w))).length + ws.filter(w=>TIPOS.some(t=>w.startsWith(t)) && n.includes(w)).length*0.5;
+    if(num.length && !num.some(x=>x && nd.includes(x))) return {d, pt:0};
+    if(!num.length && obrig.filter(w=>n.split(' ').some(x=>x.startsWith(w))).length < obrig.length) return {d, pt:0};
+    return {d, pt: (num.length?5:0) + hits*2}; }).filter(x=>x.pt>=2).sort((a,b)=>b.pt-a.pt).slice(0, 6).map(x=>x.d);
+}
+const linkDoc = (d)=>/^https:\/\//.test(d.url||'') ? `<a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.nome)}</a>` : esc(d.nome);
 /* Procura no Manual do perfil da pessoa: devolve as seções que mais batem com a pergunta */
 function buscaManual(texto, max){
   const m = MANUAIS[EU().papel] || MANUAIS.equipe, ws = palavras(texto).map(w=>w.length>5 ? w.slice(0, w.length-2) : w); if(!ws.length) return [];
@@ -6512,6 +6553,29 @@ function respostaLocal(texto){
   if(tem(/^(muito )?(obrigad[oa]|valeu|vlw|brigad[oa]|agradeco|thanks|obg)\b/)) return `<p>Imagina, ${esc(nome1)}! Precisando, é só chamar.</p>`;
   if(tem(/^(tchau|ate mais|ate logo|ate amanha|falou|flw|bom trabalho)\b/)) return `<p>Até mais, ${esc(nome1)}! Bom trabalho.</p>`;
   if(tem(/^(ok|blz|beleza|certo|entendi|perfeito|show|otimo|legal)$/)) return `<p>Combinado! Se precisar de mais alguma coisa, é só perguntar.</p>`;
+  /* documentos: "preciso da resolução 10512", "me manda o modelo de ofício" */
+  const apelido = Object.keys(CONFIG.apelidosDocs||{}).some(a=>new RegExp('\\b'+nrm(a)+'\\b').test(q));
+  const pedeDoc = apelido || tem(/resolucao|deliberacao|nota tecnica|oficio|portaria|decreto|planilha|modelo|formulario|parecer|memorando|documento|arquivo|\bpdf\b|\blink\b|\bbi\b|power ?bi|dashboard|\bdash\b|painel|paineis|sistema|relatorio/) && !tem(/^como (faco|faz|anexo|adiciono|coloco|subo|crio|cadastro)|anexar|cadastrar|adicionar|subir/);
+  if(pedeDoc){
+    const ds = buscaDocs(texto, S.pastas);
+    if(ds.length) return `<p>${ds.length===1?'Achei este documento:':'Achei estes documentos:'}</p><ul class="as-lista">${ds.map(d=>{ const pa = P(d.pasta_id), un = pa && U(pa.unidade_id), dir = un && un.tipo==='coordenacao' ? U(un.pai_id) : null;
+      const abre = pa && !(ehSuper() && un && un.tipo==='coordenacao');
+      return `<li>${linkDoc(d)}<small>Onde está: ${[dir&&dir.sigla, un&&un.sigla, pa&&pa.nome].filter(Boolean).map(esc).join(' › ')}${d.tipo?' · '+esc(d.tipo):''}${abre?` · <button class="as-link" data-act="as-pasta" data-v="${pa.id}">abrir a pasta</button>`:''}</small></li>`; }).join('')}</ul><p class="note">Clique no nome para abrir. ${ds.some(d=>/^https:/.test(d.url||''))?'':'Os que não têm link estão anexados na pasta.'}</p>`;
+    const especifico = nrm(texto).split(' ').some(w=>/\d/.test(w) || (w.length>=4 && !['preciso','quero','documento','documentos','arquivo','arquivos','envia','enviar','manda','mandar','passa','link','onde','esta','pode','voce','consegue','achar','encontrar','procura','procuro','pedir','peco','eu','se','me','vc','um','uma','favor','por','tem','existe','queria','gostaria'].includes(w)));
+    return especifico
+      ? `<p>Não achei esse documento ${ehSuper()?'em nenhuma pasta do portal':'nas pastas que você pode ver'}, ${esc(nome1)}.</p><p class="note">Pode estar com outro nome, ou só no SharePoint. Tente com outra palavra ou o número, ou peça a quem cuida da pasta para cadastrar o link aqui.</p>`
+      : `<p>Mando o link, sim! Eu procuro nos documentos das pastas que você pode ver no portal.</p><p>Diga o nome ou o número, por exemplo: <b>"preciso da resolução 10512"</b> ou <b>"modelo de ofício"</b>.</p>`;
+  }
+  /* agenda: "qual o ramal da Ana Paula?", "e-mail do Wellington", "quem é da NECIB" */
+  if(tem(/quem (e|sao|trabalha|fica|esta|estao) (da|do|na|no|em)\b|pessoas d[aeo] |equipe d[aeo] /)){
+    const ws = nrm(texto).replace(/^.*?\b(da|do|na|no|em|de)\b /,'').split(' ').filter(w=>w.length>=3 && !PARADAS_AG.has(w));
+    const l = ws.length ? agSubr().filter(c=>ws.every(w=>nrm([c.sigla,c.setor,c.regional].join(' ')).includes(w))).slice(0, 12) : [];
+    if(l.length) return respAgenda(l.map(c=>({c, nome:c.nome, sigla:c.sigla||'', setor:c.setor||''})), texto);
+  }
+  if(tem(/ramal|telefone|fone|celular|e ?mail|contato d|masp|aniversari|quem e (o|a)\b|falar com|ligar para|onde (fica|trabalha)/)){
+    const ach = buscaAgenda(texto); if(ach.length) return respAgenda(ach, texto);
+    return `<p>Não achei essa pessoa na agenda, ${esc(nome1)}. Tente o nome e o sobrenome, ou a sigla do setor.</p><p><button class="as-link" data-act="as-agenda">Abrir os Contatos da SUBR</button></p>`;
+  }
   /* sobre o próprio assistente e o portal */
   if(tem(/(como|oque|o que) (voce|vc|o assistente|tu) (funciona|faz|sabe|responde)|quem (e|eh) (voce|vc)|o que (eu )?(posso|consigo) (te )?perguntar|^(ajuda|help|socorro)$|como (te|lhe) uso|como usar (voce|vc|o assistente)/))
     return `<p>Eu sou o Assistente do portal. Respondo <b>só com o que você já pode ver no portal</b>, sem mandar nada para fora e sem inventar: as suas entregas, prazos, quem cuida de cada assunto, os "Como fazemos" e o Manual.</p>
@@ -6570,10 +6634,12 @@ function respostaLocal(texto){
     const ps = (palavras(alvo).length ? achar(S.procs, alvo, [['titulo',3],['relato',1]]) : S.procs).slice(0,5);
     return ps.length ? `<p><b>Como fazemos</b></p><ul class="as-lista">${ps.map(p=>`<li>${esc(p.titulo)}<small>${esc(U(p.unidade_id)?.sigla||'')} · ${DB.etapas.filter(x=>x.procedimento_id===p.id).length} etapas</small></li>`).join('')}</ul><p class="note">Abra pela aba <b>Como fazemos</b> da coordenação.</p>` : '<p>Ainda não tem passo a passo para isso. Que tal descrever na aba Como fazemos?</p>';
   }
+  { const ag = buscaAgenda(texto); if(ag.length && ag[0].nomeHit>=2) return respAgenda(ag, texto); }
   /* sem intenção reconhecida: procura em tudo (e, se houver IA ligada, a pergunta vai para ela) */
   respostaLocal.conhecida = false;
   const e1 = achar(S.ent, texto, [['titulo',3],['descricao',1],[e=>P(e.pasta_id)?.nome,1]]).slice(0,5), p1 = achar(S.pastas, texto, [['nome',3],['descricao',1]]).slice(0,3), c1 = achar(S.procs, texto, [['titulo',3]]).slice(0,3);
   if(e1.length || p1.length || c1.length) return `<p>Achei isto no portal:</p>${e1.length?`<ul class="as-lista">${e1.map(itemEnt).join('')}</ul>`:''}${p1.length?`<p><b>Pastas</b>: ${p1.map(p=>`<button class="as-link" data-act="irpasta" data-u="${p.unidade_id}" data-v="${p.id}">${esc(p.nome)}</button>`).join(' · ')}</p>`:''}${c1.length?`<p><b>Como fazemos</b>: ${c1.map(p=>esc(p.titulo)).join(' · ')}</p>`:''}`;
+  { const ag = buscaAgenda(texto); if(ag.length && ag[0].nomeHit>=2) return respAgenda(ag, texto); }
   { const fq = buscaFAQ(texto); if(fq.length) return respManual(fq.slice(0,1)); const sx = buscaManual(texto); if(sx.length) return `<p>No Manual do portal:</p>${respManual(sx)}`; }
   return `<p>Hmm, essa eu ainda não sei responder, ${esc(String(eu.nome||'').split(' ')[0])}. Eu respondo com o que está no portal. Que tal tentar uma destas?</p><ul class="as-lista">${(SUGESTOES_PERFIL[eu.papel]||SUGESTOES_PERFIL.equipe).map(x=>`<li><button class="as-link" data-act="chat-sug">${esc(x)}</button></li>`).join('')}<li>Como está “nome da entrega”?</li><li>Quem procuro para um assunto?</li><li>Como fazemos uma atividade?</li></ul>`;
 }
@@ -7485,6 +7551,8 @@ document.addEventListener('click', (ev)=>{
   if(a==='tour-fim'){ fimTour(); return; }
   if(a==='tour-rever'){ location.hash = ''; setTimeout(iniciarTour, 300); return; }
   if(a==='as-manual'){ location.hash = '#manual'; return; }
+  if(a==='as-agenda'){ location.hash = '#contatos-subr'; return; }
+  if(a==='as-pasta'){ const pa = P(v); if(!pa) return; UI.pasta = v; UI.tab = 'pastas'; location.hash = '#'+pa.unidade_id; render(); window.scrollTo(0,0); return; }
   if(a==='ac-zerar'){ if(ehAdmin()) modalZerarAcesso(v); return; }
   if(a==='ac-msg'){ if(ehAdmin()) modalMensagemAcesso([], [], ''); return; }
   if(a==='ac-mail'){ if(ehAdmin()) abrirEmailAcesso(v); return; }
