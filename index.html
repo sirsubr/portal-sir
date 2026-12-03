@@ -3948,12 +3948,13 @@ function linkWhats(tel, texto){
   let n = soDigitos(tel); if(n && !n.startsWith('55')) n = '55'+n;
   return `https://wa.me/${n.length>=12?n:''}?text=${encodeURIComponent(texto)}`;
 }
-/* Traz os compromissos dos próximos 30 dias de um texto iCal. Devolve -1 se não houver eventos. */
+/* Traz os compromissos dos próximos 90 dias (uns 3 meses) de um texto iCal. Devolve -1 se não houver eventos. */
+const AGENDA_DIAS = 90;
 function importarICS(texto, origem){
   const evs = ICS.ler(texto); if(!evs.length) return -1;
   const eu = EU(), hoje = hojeISO(); let n = 0;
   DB.compromissos = DB.compromissos.filter(c=>!(c.usuario_id===eu.id && c.origem!=='portal'));
-  for(let k=0; k<30; k++){ const dia = ICS.mais(hoje, k); ICS.doDia(evs, dia).forEach(x=>{ DB.compromissos.push({id:novoId('cp'), usuario_id:eu.id, data:dia, ...x, titulo:corta(x.titulo,120), local:corta(x.local,80), origem}); n++; }); }
+  for(let k=0; k<AGENDA_DIAS; k++){ const dia = ICS.mais(hoje, k); ICS.doDia(evs, dia).forEach(x=>{ DB.compromissos.push({id:novoId('cp'), usuario_id:eu.id, data:dia, ...x, titulo:corta(x.titulo,120), local:corta(x.local,80), origem}); n++; }); }
   const fo = fonteDe(eu.id); if(fo && origem==='ics'){ fo.lido_em = agoraStr(); }
   salvar(); render(); return n;
 }
@@ -3972,14 +3973,14 @@ async function sincronizarAgenda(modo){
   }
   if(!/BEGIN:VCALENDAR/.test(txt)){ if(silencio) return; if(modo==='ajuda') modalAgendaBloqueada(); else toast('Não consegui ler a agenda agora. Confira o link ou tente mais tarde.'); return; }
   const n = importarICS(txt, 'ics'); fo.lido_em = agoraStr(); salvar(); render();
-  if(!silencio) toast(`Agenda atualizada: ${Math.max(n,0)} compromisso${n===1?'':'s'} nos próximos 30 dias`);
+  if(!silencio) toast(`Agenda atualizada: ${Math.max(n,0)} compromisso${n===1?'':'s'} nos próximos 3 meses`);
 }
 function modalAgendaBloqueada(){
   modal(`<div class="modal-h"><div><div class="eyebrow">Link guardado</div><h2>A agenda não veio direto pelo navegador</h2></div>${xBtn}</div>
     <div class="prose"><p>Seu link ficou salvo, mas não consegui ler a agenda por ele. Confira se copiou o link inteiro (o do Outlook termina em <b>calendar.ics</b>) e se a agenda está publicada.</p>
     <p><b>Para ver sua agenda aqui agora:</b></p>
     <ol><li>Abra o seu link da agenda numa aba nova. O navegador baixa um arquivo <b>calendar.ics</b>.</li><li>Volte aqui e clique em <b>Trazer arquivo .ics</b>, escolhendo esse arquivo.</li></ol>
-    <p class="note">Os compromissos dos próximos 30 dias aparecem em Meu dia e no assistente.</p></div>
+    <p class="note">Os compromissos dos próximos 3 meses aparecem em Meu dia e no Assistente.</p></div>
     <div class="actions"><button type="button" class="btn" data-act="fechar">Entendi</button><button type="button" class="btn primary" data-act="ics-abrir-link">Abrir meu link agora</button></div>`);
 }
 function abrirLink(url){ const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); }
@@ -4042,7 +4043,7 @@ function viewMeuDia(){
       return `<div class="sem-dia${fds?' fds':''}"><div class="sem-cab"><b>${cap(diaSemana(o.x))}</b><span class="num">${fmtCurto(o.x)}</span></div>
         ${o.cs.length ? o.cs.map(c=>`<${c.origem==='portal'?`button data-act="compromisso" data-v="${c.id}"`:'div'} class="sem-item"><span class="num">${esc(c.hora_inicio||'Dia todo')}</span><span>${esc(c.titulo)}</span></${c.origem==='portal'?'button':'div'}>`).join('') : `<span class="sem-livre">${fds?'Fim de semana':'Livre'}</span>`}</div>`; }).join('')}</div></section>
   <section class="panel"><div class="panel-h"><h2>Trazer a agenda do Outlook ou do Google</h2><span>${fonte&&fonte.url?`<span class="pill ok">Link guardado</span>${fonte.lido_em?` <span class="note">lido em ${esc(fonte.lido_em.slice(8,10)+'/'+fonte.lido_em.slice(5,7)+' '+fonte.lido_em.slice(11))}</span>`:''}`:'Opcional'}</span></div>
-    <p class="note">Copie o link iCal da sua agenda e cole aqui embaixo. O portal lê os compromissos dos próximos 30 dias e atualiza sozinho uma vez por dia, quando você entra. Só você vê o link e os compromissos.</p>
+    <p class="note">Copie o link iCal da sua agenda e cole aqui embaixo. O portal lê os compromissos dos próximos 3 meses e atualiza sozinho uma vez por dia, quando você entra. Só você vê o link e os compromissos.</p>
     <form class="ics-form" data-form="ics-link"><label class="field" for="ics-link">Link da agenda (ICS ou iCal)<input type="url" id="ics-link" name="ics" placeholder="https://outlook.office365.com/owa/calendar/.../calendar.ics" value="${esc(fonte&&fonte.url||'')}" autocomplete="off" spellcheck="false"></label>
       <div class="ics-acoes"><button class="btn small primary">${fonte&&fonte.url?'Salvar e atualizar':'Salvar e trazer a agenda'}</button>${fonte&&fonte.url?'<button type="button" class="btn small" data-act="ics-sync">Atualizar agora</button><button type="button" class="btn small" data-act="ics-tirar">Tirar o link</button>':''}</div></form>
     <div class="doc-lista"><div class="doc-item"><div><h3>No Outlook</h3></div><div class="doc-corpo"><ol><li>Abra o Outlook na web e vá em Configurações › Calendário › Calendários compartilhados.</li><li>Em <b>Publicar um calendário</b>, escolha o calendário e a opção que mostra títulos e locais.</li><li>Clique em Publicar, copie o <b>link ICS</b> e cole no campo acima.</li><li>Se a opção não aparecer, a TI da SES desligou a publicação. Peça a liberação ou use os compromissos do portal.</li></ol></div><div class="doc-acoes"></div></div>
@@ -6471,7 +6472,7 @@ const FAQ_PORTAL = [
   {k:['past','pasta'], t:'Pastas', h:'Na sua coordenação, abra a aba <b>Pastas e documentos</b> e clique em <b>Nova pasta</b>. Excluir uma pasta é só com a coordenação ou a direção (o botão <b>Excluir pasta</b> fica dentro dela).'},
   {k:['anex','docu','arqu','link','shar','driv','subi'], t:'Anexar um documento', h:'Abra a pasta e, em <b>Documentos</b>, escreva o nome, cole o link (SharePoint, Drive, site) ou escolha o arquivo, e clique em <b>Adicionar</b>. Até 10 MB. Nunca anexe documento com dados de pacientes ou CPF.'},
   {k:['senh','esqu','login','entr','acess'], t:'Senha e acesso', h:'Esqueceu a senha? Na tela de entrar, escreva o seu e-mail e clique em <b>Esqueci a senha</b>: chega um e-mail do Portal SIR para criar outra (olhe também o lixo eletrônico). Para sair, use <b>Sair</b>, no alto à direita.'},
-  {k:['agen','outl','goog','cale','comp','ical'], t:'Trazer a sua agenda', h:'Em <b>Meu dia</b>, no quadro <b>Trazer a agenda do Outlook ou do Google</b>, cole o link ICS (Outlook) ou o endereço secreto iCal (Google). O portal lê os próximos 30 dias e atualiza sozinho uma vez por dia.'},
+  {k:['agen','outl','goog','cale','comp','ical'], t:'Trazer a sua agenda', h:'Em <b>Meu dia</b>, no quadro <b>Trazer a agenda do Outlook ou do Google</b>, cole o link ICS (Outlook) ou o endereço secreto iCal (Google). O portal lê os próximos 3 meses e atualiza sozinho uma vez por dia.'},
   {k:['lemb','what','zap','mens'], t:'Lembrete no WhatsApp', h:'Em <b>Meu dia</b>, no quadro do lembrete, clique em <b>Ajustar</b> para escolher o horário e o número. <b>Ver como fica</b> mostra a mensagem antes.'},
   {k:['atri','resp','dist','passa','pess','equi'], t:'Atribuir alguém a uma entrega', h:'Quem atribui é a coordenação: abra a entrega e escolha a pessoa em <b>Atribuir pessoa da equipe</b>. A pessoa recebe aviso no sininho e a entrega aparece no Meu dia dela. Quem é da equipe vê só as entregas em que está atribuído(a).'},
   {k:['come','marc','menc','avis','escr','histo','conv'], t:'Comentar e marcar alguém', h:'Abra a entrega e escreva no <b>Histórico</b>. Para avisar alguém, escreva <b>@</b> e o nome. Comentam quem está na tarefa e a chefia. Os avisos chegam no sininho, no alto à direita.'},
@@ -6503,6 +6504,22 @@ function respAgenda(achados, texto){
     const onde = [c.cargo, c.setor || c.regional || x.setor, x.sigla].filter(Boolean).map(esc).join(' · ');
     return `<li><b>${esc(x.nome)}</b>${onde?`<small>${onde}</small>`:''}<small>${fones.join(' · ') || (so(/ramal|telefone|fone|celular/) ? 'Ramal não informado na agenda' : '')}${email?`${fones.length?' · ':''}<a href="mailto:${esc(email)}">${esc(email)}</a>`:''}${c.aniversario && so(/aniversari/)?` · Aniversário ${esc(c.aniversario)}`:''}</small></li>`; };
   return `<p>${achados.length===1?'Achei na agenda:':'Achei estas pessoas na agenda:'}</p><ul class="as-lista">${achados.map(linha).join('')}</ul><p><button class="as-link" data-act="as-agenda">Abrir os Contatos da SUBR</button></p>`;
+}
+const diaLocal = (n)=>{ const x = new Date(); x.setDate(x.getDate()+n); return `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-${String(x.getDate()).padStart(2,'0')}`; };
+/* Agenda da própria pessoa (compromissos trazidos do Outlook/Google ou criados no portal) */
+const DIAS_AS = ['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
+function linhaComp(c){ const d = new Date(c.data+'T12:00:00'), h = hojeISO(), am = diaLocal(1);
+  const quando = c.data===h ? 'Hoje' : c.data===am ? 'Amanhã' : `${DIAS_AS[d.getDay()]}, ${fmt(c.data)}`;
+  return `<li><b>${esc(c.titulo)}</b><small>${quando}${c.hora_inicio?' · '+esc(c.hora_inicio)+(c.hora_fim?' às '+esc(c.hora_fim):''):''}${c.local?' · '+esc(c.local):''}</small></li>`; }
+function buscaCompromissos(texto){
+  const eu = EU(), meus = (DB.compromissos||[]).filter(c=>c.usuario_id===eu.id);
+  const ws = nrm(texto).split(' ').filter(w=>w.length>=4 && !['quando','sera','vai','tenho','minha','agenda','qual','dia','horas','hora','data','marcado','marcada','acontece','evento','compromisso'].includes(w)).map(w=>w.slice(0, Math.max(4, w.length-1)));
+  if(!ws.length) return null;
+  const r = meus.map(c=>{ const n = nrm([c.titulo, c.local].join(' ')); return {c, pt: ws.filter(w=>n.split(' ').some(x=>x.startsWith(w))).length}; }).filter(x=>x.pt>0);
+  if(!r.length) return [];
+  const max = Math.max(...r.map(x=>x.pt)), h = hojeISO(), l = r.filter(x=>x.pt===max).map(x=>x.c);
+  const fut = l.filter(c=>c.data>=h).sort((a,b)=>(a.data+a.hora_inicio).localeCompare(b.data+b.hora_inicio)), pas = l.filter(c=>c.data<h).sort((a,b)=>(b.data+b.hora_inicio).localeCompare(a.data+a.hora_inicio));
+  return [...fut.slice(0,4), ...(fut.length ? [] : pas.slice(0,2).map(c=>({...c, passado:true})))];
 }
 /* Documentos das pastas que a pessoa pode ver */
 function trocaApelidos(texto){
@@ -6553,6 +6570,38 @@ function respostaLocal(texto){
   if(tem(/^(muito )?(obrigad[oa]|valeu|vlw|brigad[oa]|agradeco|thanks|obg)\b/)) return `<p>Imagina, ${esc(nome1)}! Precisando, é só chamar.</p>`;
   if(tem(/^(tchau|ate mais|ate logo|ate amanha|falou|flw|bom trabalho)\b/)) return `<p>Até mais, ${esc(nome1)}! Bom trabalho.</p>`;
   if(tem(/^(ok|blz|beleza|certo|entendi|perfeito|show|otimo|legal)$/)) return `<p>Combinado! Se precisar de mais alguma coisa, é só perguntar.</p>`;
+  /* agenda: "quando será o encontro gerencial?", "o que tenho amanhã?", "minha agenda da semana" */
+  if(tem(/\bamanha\b/) && !tem(/vence/)){
+    const am = diaLocal(1), cs = (DB.compromissos||[]).filter(c=>c.usuario_id===eu.id && c.data===am).sort((a,b)=>String(a.hora_inicio).localeCompare(String(b.hora_inicio)));
+    const ve = S.minhas.filter(e=>e.status!=='concluida' && e.prazo===am);
+    return `${cs.length?`<p><b>Amanhã na sua agenda</b></p><ul class="as-lista">${cs.map(linhaComp).join('')}</ul>`:'<p>Nada na sua agenda amanhã.</p>'}${ve.length?listaEnt('Vence amanhã', ve, ''):''}`;
+  }
+  { const MESES = ['janeiro','fevereiro','marco','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+    const mNome = MESES.findIndex(m=>new RegExp('\\b'+m+'\\b').test(q)), proximo = tem(/proximo mes|mes que vem/), este = tem(/(este|esse|neste|nesse|do|deste) mes\b|final do mes|fim do mes/);
+    if((mNome>=0 || proximo || este) && tem(/agenda|tenho|compromisso|reuni|evento|marcado|o que (vai|tem)|programa/)){
+      const hj = new Date(); let ano = hj.getFullYear(), mes = hj.getMonth();
+      if(proximo){ mes++; if(mes>11){ mes = 0; ano++; } } else if(mNome>=0){ mes = mNome; if(mes < hj.getMonth()) ano++; }
+      const pre = `${ano}-${String(mes+1).padStart(2,'0')}`, deFim = tem(/final do mes|fim do mes/);
+      const cs = (DB.compromissos||[]).filter(c=>c.usuario_id===eu.id && String(c.data).startsWith(pre) && c.data>=hojeISO() && (!deFim || Number(c.data.slice(8))>=20)).sort((a,b)=>(a.data+a.hora_inicio).localeCompare(b.data+b.hora_inicio));
+      const nomeMes = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'][mes];
+      const alem = diasAte(`${pre}-01`) > AGENDA_DIAS;
+      return cs.length ? `<p><b>Sua agenda ${deFim?'no fim de':'em'} ${nomeMes}</b></p><ul class="as-lista">${cs.slice(0,25).map(linhaComp).join('')}</ul>${cs.length>25?`<p class="note">E mais ${cs.length-25}.</p>`:''}`
+        : alem ? `<p>${nomeMes[0].toUpperCase()+nomeMes.slice(1)} ainda está longe: o portal guarda a agenda dos próximos 3 meses.</p>` : `<p>Nada na sua agenda ${deFim?'no fim de':'em'} ${nomeMes}.</p>`;
+    } }
+  if(tem(/(minha )?agenda (da|desta|dessa|de) semana|o que tenho (esta|essa|na) semana|compromissos da semana/)){
+    const h = hojeISO(), fim = diaLocal(7);
+    const cs = (DB.compromissos||[]).filter(c=>c.usuario_id===eu.id && c.data>=h && c.data<=fim).sort((a,b)=>(a.data+a.hora_inicio).localeCompare(b.data+b.hora_inicio));
+    return cs.length ? `<p><b>Sua agenda nos próximos 7 dias</b></p><ul class="as-lista">${cs.map(linhaComp).join('')}</ul>` : '<p>Nada na sua agenda nos próximos 7 dias. Se ela vem do Outlook ou do Google, confira o link em <b>Meu dia</b>.</p>';
+  }
+  if(tem(/^(quando|que dia|qual (o )?dia|que horas|qual (o )?horario|a que horas)|\b(quando (e|sera|vai ser|tem|acontece)|que dia (e|sera|vai ser))\b|reuniao|encontro|oficina|evento|seminario|capacitacao|apresentacao|webinar|visita/)){
+    const cs = buscaCompromissos(texto);
+    if(cs && cs.length){ const p0 = cs[0].passado;
+      return `<p>${p0 ? 'Na sua agenda, o último foi:' : cs.length===1 ? 'Está na sua agenda:' : 'Achei na sua agenda:'}</p><ul class="as-lista">${cs.map(linhaComp).join('')}</ul>${p0?'<p class="note">Não achei uma data futura. Se mudou, a agenda atualiza quando o portal ler o seu calendário de novo.</p>':''}`; }
+    if(cs && tem(/^(quando|que dia|qual (o )?dia|que horas)/)){
+      const temAgenda = (DB.compromissos||[]).some(c=>c.usuario_id===eu.id);
+      return temAgenda ? `<p>Não achei isso na sua agenda, ${esc(nome1)}. Tente com outra palavra do título.</p>` : `<p>Sua agenda ainda não está no portal, ${esc(nome1)}. Em <b>Meu dia</b>, cole o link do seu calendário do Outlook ou do Google, e eu passo a achar os seus compromissos.</p>`;
+    }
+  }
   /* documentos: "preciso da resolução 10512", "me manda o modelo de ofício" */
   const apelido = Object.keys(CONFIG.apelidosDocs||{}).some(a=>new RegExp('\\b'+nrm(a)+'\\b').test(q));
   const pedeDoc = apelido || tem(/resolucao|deliberacao|nota tecnica|oficio|portaria|decreto|planilha|modelo|formulario|parecer|memorando|documento|arquivo|\bpdf\b|\blink\b|\bbi\b|power ?bi|dashboard|\bdash\b|painel|paineis|sistema|relatorio/) && !tem(/^como (faco|faz|anexo|adiciono|coloco|subo|crio|cadastro)|anexar|cadastrar|adicionar|subir/);
@@ -7757,7 +7806,7 @@ document.addEventListener('change', (ev)=>{
   if(a==='av-pessoa'){ const u = DB.usuarios.find(x=>x.id===ev.target.value), ta = $('#av-txt'); if(u && ta) ta.value = ta.value.replace(/^Oi(, [^!\n]*)?!/, `Oi, ${u.nome.split(' ')[0]}!`); }
   if(a==='ics-arq'){ const arq = ev.target.files[0]; if(!arq) return; if(arq.size > 3e6){ toast('Arquivo grande demais (máx. 3 MB).'); return; }
     arq.text().then(t=>{ const n = importarICS(t, 'arquivo'); if(n<0){ toast('Não encontrei compromissos nesse arquivo.'); return; }
-      toast(`${n} compromisso${n===1?'':'s'} dos próximos 30 dias trazido${n===1?'':'s'} para Meu dia`); }).catch(()=>toast('Não consegui ler o arquivo.')); ev.target.value=''; }
+      toast(`${n} compromisso${n===1?'':'s'} dos próximos 3 meses trazido${n===1?'':'s'} para Meu dia`); }).catch(()=>toast('Não consegui ler o arquivo.')); ev.target.value=''; }
   if(a==='filtro-status'){ UI.filtroStatus=ev.target.value; render(); }
   if(a==='filtro-prior'){ UI.filtroPrior=ev.target.value; render(); }
   if(a==='relescopo'){ UI.relEscopo=ev.target.value; render(); }
