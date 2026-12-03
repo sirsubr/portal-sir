@@ -2185,7 +2185,7 @@ async function zerarAcesso(f, id, senha){
   const bt = f.querySelector('button.primary'); bt.disabled = true; msg('Zerando…');
   try{
     if(NUVEM.on){ if(!CONFIG.driveUrl) throw new Error('Precisa do Apps Script dos anexos ligado (endereço /exec no portal).'); await ARQ_DRIVE.chamar({acao:'zerar', alvo:id, senha}); }
-    Object.assign(u, {trocar_senha:'SIM'}); delete u.senha_trocada_em; delete u.aceite_lgpd;
+    Object.assign(u, {trocar_senha:'SIM'}); delete u.senha_trocada_em; delete u.aceite_lgpd; delete u.ultimo_acesso;
     if(!NUVEM.on){ DB.vistos = DB.vistos.filter(v=>v.id!==id); DB.agenda_fontes = DB.agenda_fontes.filter(x=>x.usuario_id!==id); salvar(); }
     fechar(); render(); toast(`Acesso de ${u.nome} zerado. Mande a mensagem de acesso com a nova senha provisória.`);
     delete u.convite_em; modalMensagemAcesso([u], [], senha, `Mandar o acesso para ${u.nome}`);
@@ -2665,11 +2665,12 @@ function viewAdmin(){
   <section class="panel adm-us"><div class="panel-h"><h2>Pessoas e acessos <span class="note num">${DB.usuarios.filter(ativoU).length} ativas</span></h2>
       <span class="adm-us-acoes">${DB.usuarios.some(u=>ativoU(u) && u.trocar_senha==='SIM' && u.papel!=='admin')?'<button class="btn small" data-act="ac-msg">Enviar acesso por e-mail</button>':''}<select data-act="adm-fpapel" aria-label="Filtrar por perfil"><option value="">Todos os perfis</option>${Object.entries(PAPEL).map(([k,t])=>`<option value="${k}" ${ADM.fPapel===k?'selected':''}>${t}</option>`).join('')}</select></span></div>
     <p class="note">Aqui você corrige o perfil e desliga quem saiu. Desligar não apaga nada: o histórico continua.</p>
-    <div class="table-scroll"><table class="adm-tab"><thead><tr><th>Pessoa</th><th>Unidade</th><th>Perfil</th><th>Primeiro acesso</th><th>Ativa</th></tr></thead><tbody>
+    <div class="table-scroll"><table class="adm-tab"><thead><tr><th>Pessoa</th><th>Unidade</th><th>Perfil</th><th>Primeiro acesso</th><th>Visto por último</th><th>Ativa</th></tr></thead><tbody>
     ${us.map(u=>{ const trava = u.id===EU().id || (u.papel==='admin' && nAdm<=1);
       return `<tr class="${ativoU(u)?'':'adm-off'}"><td><span class="adm-p">${avatar(u,24)} ${esc(u.nome)}</span></td><td>${esc(U(u.unidade_id)?.sigla||'')}</td>
       <td><select data-act="adm-papel" data-v="${u.id}" aria-label="Perfil de ${esc(u.nome)}" ${trava?'disabled title="A própria conta de administração não muda aqui"':''}>${Object.entries(PAPEL).map(([k,t])=>`<option value="${k}" ${u.papel===k?'selected':''}>${t}</option>`).join('')}</select></td>
       <td>${u.trocar_senha==='SIM' ? `<span class="pill warn">Ainda não entrou</span>${u.convite_em?`<small class="note" style="display:block">Convite em ${esc(fmt(String(u.convite_em).slice(0,10)))}</small>`:''}` : u.senha_trocada_em ? `<span class="note">Feito em ${esc(fmt(String(u.senha_trocada_em).slice(0,10)))}</span>${u.papel!=='admin' && u.id!==EU().id?` <button class="mini" data-act="ac-zerar" data-v="${u.id}" title="Volta a conta para o primeiro acesso, como se ninguém tivesse entrado">Zerar acesso</button>`:''}` : '<span class="note">—</span>'}</td>
+      <td>${u.trocar_senha==='SIM' ? '<span class="note">—</span>' : vistoPorUltimo(u) ? `<span class="note" title="${esc(String(u.ultimo_acesso))}">${vistoPorUltimo(u)}</span>` : '<span class="note">—</span>'}</td>
       <td><input type="checkbox" data-act="adm-ativo" data-v="${u.id}" ${ativoU(u)?'checked':''} ${trava?'disabled':''} aria-label="${esc(u.nome)} ativa"></td></tr>`; }).join('')}
     </tbody></table></div></section>`;
 }
@@ -7435,7 +7436,21 @@ function render(){
   igualarNC();
   if($('#adm-ia')) carregarCardIA();
   talvezTour();
+  marcarAcesso();
   mostrarAtivos();
+}
+/* Visto por último: cada pessoa marca no próprio cadastro quando abriu o portal (no máximo uma gravação por hora). */
+function marcarAcesso(){
+  if(!NUVEM.on || !NUVEM.pronto) return; const eu = DB.usuarios.find(u=>u.id===EU().id); if(!eu || eu.trocar_senha==='SIM' || !ativoU(eu)) return;
+  const agora = agoraStr(), ult = String(eu.ultimo_acesso||'');
+  if(ult && (new Date(agora.replace(' ','T')) - new Date(ult.replace(' ','T'))) < 3600e3) return;
+  eu.ultimo_acesso = agora; salvar();
+}
+function vistoPorUltimo(u){
+  const v = String(u.ultimo_acesso||''); if(!v) return '';
+  const d = v.slice(0,10), h = v.slice(11,16), dif = Math.round((new Date(hojeISO()+'T12:00') - new Date(d+'T12:00'))/864e5);
+  const dia = dif===0 ? 'Hoje' : dif===1 ? 'Ontem' : dif<7 ? `Há ${dif} dias` : fmt(d);
+  return `${dia}${h && dif<2 ? ' às '+h : ''}`;
 }
 /* No celular as abas e o menu rolam de lado: deixa sempre à vista onde a pessoa está. */
 function mostrarAtivos(){
