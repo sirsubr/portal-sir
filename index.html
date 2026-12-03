@@ -6504,6 +6504,14 @@ function respostaLocal(texto){
     if(ach.length){ const e = ach[0], r = ultimoRegistro(e);
       return `<p><b>${esc(e.titulo)}</b></p><ul class="as-lista">${itemEnt(e).replace(/^<li>[\s\S]*?<\/button>/,'<li>')}</ul><p>Andamento: <b class="num">${e.percentual||0}%</b>${e.em_validacao&&sim(e.em_validacao)?' · em validação':''}.</p>${r?`<p class="note">Último registro (${esc(fmt(r.data))}, ${esc(r.autor||'')}): ${esc(String(r.texto||'').slice(0,240))}</p>`:''}<p><button class="mini" data-act="abrir" data-id="${e.id}">Abrir a entrega</button></p>${ach.length>1?`<p class="note">Também achei: ${ach.slice(1,4).map(x=>`<button class="as-link" data-act="abrir" data-id="${x.id}">${esc(x.titulo)}</button>`).join(' · ')}</p>`:''}`; }
   }
+  /* conversa: cumprimentos, agradecimentos e despedidas */
+  const nome1 = String(eu.nome||'').split(' ')[0], hora = new Date().getHours(), saud = hora<12 ? 'Bom dia' : hora<18 ? 'Boa tarde' : 'Boa noite';
+  const sugs = ()=>`<ul class="as-lista">${(SUGESTOES_PERFIL[eu.papel]||SUGESTOES_PERFIL.equipe).slice(0,4).map(x=>`<li><button class="as-link" data-act="chat-sug" data-v="${esc(x)}">${esc(x)}</button></li>`).join('')}</ul>`;
+  const soConversa = q.replace(/\b(oi+|ola|ole|opa|eai|e ai|bom dia|boa tarde|boa noite|tudo bem|tudo bom|tudo certo|como vai|como voce esta|como vc esta|assistente|portal|claude|ei|hey|hello|hi)\b/g,'').replace(/\s+/g,'').length===0;
+  if(soConversa && q) return `<p>${saud}, ${esc(nome1)}! 😊 Tudo bem por aqui. Em que posso ajudar?</p><p>Algumas coisas que você pode me perguntar:</p>${sugs()}<p class="note">Ou pergunte do seu jeito, como "como faço para anexar um documento?".</p>`;
+  if(tem(/^(muito )?(obrigad[oa]|valeu|vlw|brigad[oa]|agradeco|thanks|obg)\b/)) return `<p>Imagina, ${esc(nome1)}! Precisando, é só chamar.</p>`;
+  if(tem(/^(tchau|ate mais|ate logo|ate amanha|falou|flw|bom trabalho)\b/)) return `<p>Até mais, ${esc(nome1)}! Bom trabalho.</p>`;
+  if(tem(/^(ok|blz|beleza|certo|entendi|perfeito|show|otimo|legal)$/)) return `<p>Combinado! Se precisar de mais alguma coisa, é só perguntar.</p>`;
   /* sobre o próprio assistente e o portal */
   if(tem(/(como|oque|o que) (voce|vc|o assistente|tu) (funciona|faz|sabe|responde)|quem (e|eh) (voce|vc)|o que (eu )?(posso|consigo) (te )?perguntar|^(ajuda|help|socorro)$|como (te|lhe) uso|como usar (voce|vc|o assistente)/))
     return `<p>Eu sou o Assistente do portal. Respondo <b>só com o que você já pode ver no portal</b>, sem mandar nada para fora e sem inventar: as suas entregas, prazos, quem cuida de cada assunto, os "Como fazemos" e o Manual.</p>
@@ -6567,7 +6575,7 @@ function respostaLocal(texto){
   const e1 = achar(S.ent, texto, [['titulo',3],['descricao',1],[e=>P(e.pasta_id)?.nome,1]]).slice(0,5), p1 = achar(S.pastas, texto, [['nome',3],['descricao',1]]).slice(0,3), c1 = achar(S.procs, texto, [['titulo',3]]).slice(0,3);
   if(e1.length || p1.length || c1.length) return `<p>Achei isto no portal:</p>${e1.length?`<ul class="as-lista">${e1.map(itemEnt).join('')}</ul>`:''}${p1.length?`<p><b>Pastas</b>: ${p1.map(p=>`<button class="as-link" data-act="irpasta" data-u="${p.unidade_id}" data-v="${p.id}">${esc(p.nome)}</button>`).join(' · ')}</p>`:''}${c1.length?`<p><b>Como fazemos</b>: ${c1.map(p=>esc(p.titulo)).join(' · ')}</p>`:''}`;
   { const fq = buscaFAQ(texto); if(fq.length) return respManual(fq.slice(0,1)); const sx = buscaManual(texto); if(sx.length) return `<p>No Manual do portal:</p>${respManual(sx)}`; }
-  return `<p>Ainda não sei responder isso. Eu respondo com o que está no portal, por exemplo:</p><ul class="as-lista">${(SUGESTOES_PERFIL[eu.papel]||SUGESTOES_PERFIL.equipe).map(x=>`<li><button class="as-link" data-act="chat-sug">${esc(x)}</button></li>`).join('')}<li>Como está “nome da entrega”?</li><li>Quem procuro para um assunto?</li><li>Como fazemos uma atividade?</li></ul>`;
+  return `<p>Hmm, essa eu ainda não sei responder, ${esc(String(eu.nome||'').split(' ')[0])}. Eu respondo com o que está no portal. Que tal tentar uma destas?</p><ul class="as-lista">${(SUGESTOES_PERFIL[eu.papel]||SUGESTOES_PERFIL.equipe).map(x=>`<li><button class="as-link" data-act="chat-sug">${esc(x)}</button></li>`).join('')}<li>Como está “nome da entrega”?</li><li>Quem procuro para um assunto?</li><li>Como fazemos uma atividade?</li></ul>`;
 }
 
 
