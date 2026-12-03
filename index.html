@@ -1564,6 +1564,31 @@ body.sem-sessao #chat-btn, body.sem-sessao .chat-fab, body.sem-sessao .chat{disp
 .as-man{font-size:13px;line-height:1.5}
 .as-man ol,.as-man ul{margin:4px 0 8px;padding-left:18px}
 .as-man li{margin:2px 0}
+
+/* ---------- Celular: menu fixo no alto, barra de ações compacta ---------- */
+@media (max-width:860px){
+  .side{position:sticky!important;top:calc(-1 * var(--side-esc,0px));z-index:20;height:auto}
+  .side .nav{scrollbar-width:none}
+  .side .nav::-webkit-scrollbar{display:none}
+  .topbar{position:static!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;flex-wrap:nowrap;gap:8px;min-height:0;padding:8px 16px!important;box-shadow:none!important}
+  .topbar .crumb{min-width:0;flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .top-right{width:auto!important;flex:0 0 auto;justify-content:flex-end!important;gap:8px;flex-wrap:nowrap}
+  .top-right .quem-wrap .seg-label{display:none}
+  .top-right .quem-wrap select{max-width:130px}
+  .top-right .sino,.top-right .tema{width:38px;height:38px}
+  .tabs{scrollbar-width:none}
+  .tabs::-webkit-scrollbar{display:none}
+  /* nada passa da borda dos cartões */
+  .panel,.card,.org-coord,.nc-un{min-width:0;max-width:100%}
+  .content{overflow-x:clip}
+  .row > *{min-width:0}
+  .row .s,.row .t{overflow-wrap:anywhere}
+  .row > .toolbar{flex-wrap:wrap}
+  .row.pessoa{grid-template-columns:40px minmax(0,1fr)}
+  .row.pessoa > .toolbar{grid-column:1/-1;padding-left:52px;flex-wrap:wrap}
+  .row.pessoa .toolbar > *{width:auto;min-width:0;padding:0 14px}
+  .row.pessoa .toolbar > .eq-vazio{display:none}
+}
 </style>
 </head>
 <body>
@@ -3458,7 +3483,7 @@ function modalVerProc(id){
       <p class="note">Descrito por ${esc(p.autor)} · atualizado em ${fmt(p.atualizado_em)}</p></div>${xBtn}</div>
     <div style="--cc:${corDe(p.unidade_id)}">${flowHtml(etapasDe(p.id))}</div>
     ${p.relato?`<details class="relato"><summary>Explicação original</summary><p>${esc(p.relato)}</p></details>`:''}
-    ${podeConhecimento(p.unidade_id)?`<div class="actions"><button class="btn" data-act="editproc" data-v="${p.id}">Editar descrição</button></div>`:''}`);
+    ${podeConhecimento(p.unidade_id)||podeExcluirProc(p)?`<div class="actions">${podeExcluirProc(p)?`<button class="btn ghost danger" data-act="excluir-proc" data-v="${p.id}">Excluir atividade</button>`:''}${podeConhecimento(p.unidade_id)?`<button class="btn" data-act="editproc" data-v="${p.id}">Editar descrição</button>`:''}</div>`:''}`);
 }
 function modalContatoForm(uid, pid, kid, pre){
   const k0 = kid ? DB.contatos.find(x=>x.id===kid) : null, u = k0 ? k0.unidade_id : uid;
@@ -3695,7 +3720,7 @@ function salvarProc(){
   if(!PE.titulo.trim()||!PE.autor.trim()){ toast('Preencha a atividade e quem explica'); return; }
   const hoje = hojeISO(), dados = {unidade_id:PE.uid,pasta_id:PE.pasta_id,titulo:PE.titulo.trim(),autor:PE.autor.trim(),relato:PE.relato,atualizado_em:hoje};
   let p = PE.procId ? DB.procedimentos.find(x=>x.id===PE.procId) : null;
-  if(p){ Object.assign(p,dados); DB.etapas = DB.etapas.filter(x=>x.procedimento_id!==p.id); } else { p = {id:novoId('pro'),...dados}; DB.procedimentos.push(p); }
+  if(p){ Object.assign(p,dados); DB.etapas = DB.etapas.filter(x=>x.procedimento_id!==p.id); } else { p = {id:novoId('pro'),...dados,criado_por:EU().id}; DB.procedimentos.push(p); }
   etapas.forEach((s,i)=>DB.etapas.push({id:novoId('eta'),procedimento_id:p.id,ordem:i+1,texto:s.texto,decisao:s.decisao?'SIM':'NÃO'}));
   salvar(); fechar(); render(); toast(`Atividade salva com ${etapas.length} etapas`);
 }
@@ -6936,6 +6961,8 @@ const podeVerEntrega = (e)=>!!e && ((podeVer(e.unidade_id) && !soAtribuidas()) |
 const meuApoio = ()=>DB.entregas.filter(e=>!podeVer(e.unidade_id) && atribuidosDe(e.id).includes(EU().id));
 const ehApoio = (uid, e)=>{ const u = DB.usuarios.find(x=>x.id===uid); return u && u.unidade_id!==e.unidade_id && !['diretora','superintendente'].includes(u.papel); };
 const podeConhecimento = (uid)=>podeGerir(uid) || (EU().papel==='equipe' && EU().unidade_id===uid);
+/* Excluir uma atividade do "Como fazemos": a chefia (coordenação, diretoria, superintendência) ou quem criou. */
+const podeExcluirProc = (p)=>!!p && (podeGerir(p.unidade_id) || ehSuper() || (podeConhecimento(p.unidade_id) && !!p.criado_por && p.criado_por===EU().id));
 const podeComentar = ()=>EU().papel!=='leitura';
 /* comenta quem está na tarefa e a chefia: evita comentário de outra tarefa no card errado */
 const podeComentarEm = (e)=>!!e && podeComentar() && (ehSuper() || podeGerir(e.unidade_id) || (ehDiretora() && diretoriaDe(e.unidade_id)===minhaDiretoria()) || atribuidosDe(e.id).includes(EU().id));
@@ -7056,8 +7083,9 @@ function modalPerfil(uid, rasc){
 }
 function aplicarTema(t){
   const r = document.documentElement;
-  if(t) r.setAttribute('data-theme', t); else r.removeAttribute('data-theme');
+  /* Sem escolha guardada, segue o celular/computador, mas sempre com o tema inteiro (nada de metade claro, metade escuro). */
   const escuro = t ? t==='dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  r.setAttribute('data-theme', escuro ? 'dark' : 'light');
   const b = $('#tema'); if(b){ b.innerHTML = escuro ? SOL : LUA; b.setAttribute('aria-label', escuro ? 'Mudar para o tema claro' : 'Mudar para o tema escuro'); b.title = escuro ? 'Tema claro' : 'Tema escuro'; }
 }
 const SOL = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
@@ -7097,6 +7125,7 @@ function renderTopo(){
   }
   const eu = $('#eu'); if(eu) eu.innerHTML = avatar(EU(), 32);
   aplicarTema(TEMA); aplicarMenu();
+  try{ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', ()=>{ if(!TEMA) aplicarTema(null); }); }catch(e){}
   const n = minhasNotif().filter(x=>x.lida!=='SIM').length, b = $('#sino-badge');
   if(b){ b.textContent = n; b.hidden = !n; }
   $('#sino')?.setAttribute('aria-label', n ? `Notificações: ${n} não lidas` : 'Notificações');
@@ -7406,6 +7435,16 @@ function render(){
   igualarNC();
   if($('#adm-ia')) carregarCardIA();
   talvezTour();
+  mostrarAtivos();
+}
+/* No celular as abas e o menu rolam de lado: deixa sempre à vista onde a pessoa está. */
+function mostrarAtivos(){
+  document.querySelectorAll('.tabs [aria-selected="true"], .side .nav a[aria-current="page"]').forEach(el=>{
+    const box = el.parentElement; if(!box || box.scrollWidth <= box.clientWidth+2) return;
+    const cr = box.getBoundingClientRect(), er = el.getBoundingClientRect();
+    if(er.left >= cr.left+4 && er.right <= cr.right-4) return;
+    box.scrollLeft += (er.left - cr.left) - (cr.width - er.width)/2;
+  });
 }
 
 /* ---------- Tour de boas-vindas: balões que explicam o portal na primeira entrada ----------
@@ -7635,6 +7674,10 @@ document.addEventListener('click', (ev)=>{
   if(a==='boletim'){ UI.relEscopo=v; return ir('relatorios'); }
   if(a==='verproc') return modalVerProc(v);
   if(a==='novoproc') return modalProc(v, el.dataset.p);
+  if(a==='excluir-proc'){ const p=DB.procedimentos.find(x=>x.id===v); if(!podeExcluirProc(p)) return;
+    if(el.dataset.ok!=='1'){ el.dataset.ok='1'; el.textContent='Confirmar exclusão'; return; }
+    DB.etapas = DB.etapas.filter(x=>x.procedimento_id!==v); DB.procedimentos = DB.procedimentos.filter(x=>x.id!==v);
+    salvar(); fechar(); render(); toast(`"${p.titulo}" excluída`); return; }
   if(a==='editproc'){ const p=DB.procedimentos.find(x=>x.id===v); return modalProc(p.unidade_id, p.pasta_id, p.id); }
   if(a==='novocontato') return modalContatoVoz(v, el.dataset.p);
   if(a==='editcontato') return modalContatoForm(null, null, v);
@@ -7939,7 +7982,7 @@ document.addEventListener('submit', (ev)=>{
     const passos = parsePassos(fd.desc); if(!passos.length){ toast('Descreva pelo menos uma etapa'); return; }
     let p = f.dataset.id ? DB.procedimentos.find(x=>x.id===f.dataset.id) : null;
     const dados = {unidade_id:f.dataset.u,pasta_id:fd.pasta_id,titulo:fd.titulo.trim(),autor:fd.autor.trim(),atualizado_em:hoje};
-    if(p){ Object.assign(p,dados); DB.etapas = DB.etapas.filter(x=>x.procedimento_id!==p.id); } else { p = {id:novoId('pro'),...dados}; DB.procedimentos.push(p); }
+    if(p){ Object.assign(p,dados); DB.etapas = DB.etapas.filter(x=>x.procedimento_id!==p.id); } else { p = {id:novoId('pro'),...dados,criado_por:EU().id}; DB.procedimentos.push(p); }
     passos.forEach((s,i)=>DB.etapas.push({id:novoId('eta'),procedimento_id:p.id,ordem:i+1,texto:s.texto,decisao:s.decisao?'SIM':'NÃO'}));
     salvar(); fechar(); render(); toast(`Atividade salva com ${passos.length} etapas`);
   }
@@ -8008,9 +8051,14 @@ else {
 }
 </script>
 <script>
-(function(){ const tb=document.querySelector('.topbar'); if(!tb) return;
-  const mede=()=>document.documentElement.style.setProperty('--topo', tb.offsetHeight+'px');
-  try{ new ResizeObserver(mede).observe(tb); }catch(e){ addEventListener('resize', mede); } mede();
+(function(){ const tb=document.querySelector('.topbar'), side=document.getElementById('side'); if(!tb) return;
+  const cel=matchMedia('(max-width:860px)');
+  const mede=()=>{ const r=document.documentElement.style;
+    if(cel.matches && side){ const nav=side.querySelector('.nav'); const esc=nav ? Math.max(0, nav.offsetTop-8) : 0;
+      r.setProperty('--side-esc', esc+'px'); r.setProperty('--topo', Math.max(0, side.offsetHeight-esc)+'px'); }
+    else { r.setProperty('--side-esc','0px'); r.setProperty('--topo', tb.offsetHeight+'px'); } };
+  try{ const ro=new ResizeObserver(mede); ro.observe(tb); if(side) ro.observe(side); }catch(e){ addEventListener('resize', mede); }
+  try{ cel.addEventListener('change', mede); }catch(e){} mede();
   const rola=()=>document.body.classList.toggle('rolou', scrollY>4); addEventListener('scroll', rola, {passive:true}); rola(); })();
 </script>
 </body>
