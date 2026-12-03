@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Portal SIR</title>
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d1b21'/%3E%3Cpath d='M5 10.5A2.5 2.5 0 0 1 7.5 8h5.3l2.6 3H24.5A2.5 2.5 0 0 1 27 13.5v9a2.5 2.5 0 0 1-2.5 2.5h-17A2.5 2.5 0 0 1 5 22.5z' fill='%23c9a45c'/%3E%3Cpath d='M5 14h22v8.5a2.5 2.5 0 0 1-2.5 2.5h-17A2.5 2.5 0 0 1 5 22.5z' fill='%23e3c47f'/%3E%3C/svg%3E">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M3 9.5A3.5 3.5 0 0 1 6.5 6h6.2l3 3.5H25.5A3.5 3.5 0 0 1 29 13v11.5a3.5 3.5 0 0 1-3.5 3.5h-19A3.5 3.5 0 0 1 3 24.5z' fill='%230d5c6e'/%3E%3Cpath d='M3 14h26v10.5a3.5 3.5 0 0 1-3.5 3.5h-19A3.5 3.5 0 0 1 3 24.5z' fill='%2362b5c6'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -2670,7 +2670,7 @@ function viewAdmin(){
     <p class="note">Aqui você corrige o perfil e desliga quem saiu. Desligar não apaga nada: o histórico continua.</p>
     <div class="table-scroll"><table class="adm-tab"><thead><tr><th>Pessoa</th><th>Unidade</th><th>Perfil</th><th>Primeiro acesso</th><th>Visto por último</th><th>Ativa</th></tr></thead><tbody>
     ${us.map(u=>{ const trava = u.id===EU().id || (u.papel==='admin' && nAdm<=1);
-      return `<tr class="${ativoU(u)?'':'adm-off'}"><td><span class="adm-p">${avatar(u,24)} ${esc(u.nome)}</span></td><td>${esc(U(u.unidade_id)?.sigla||'')}</td>
+      return `<tr class="${ativoU(u)?'':'adm-off'}"><td><span class="adm-p">${avatar(u,24)} ${esc(u.nome)}</span></td><td>${u.papel==='admin' || u.papel==='superintendente' ? esc(U(u.unidade_id)?.sigla||'') : `<select data-act="adm-unidade" data-v="${u.id}" aria-label="Unidade de ${esc(u.nome)}">${DB.unidades.filter(x=>x.tipo!=='superintendencia').sort((a,b)=>(U(a.pai_id)?.sigla||a.sigla).localeCompare(U(b.pai_id)?.sigla||b.sigla) || (a.tipo==='diretoria'?-1:1) - (b.tipo==='diretoria'?-1:1) || a.sigla.localeCompare(b.sigla)).map(x=>`<option value="${x.id}" ${u.unidade_id===x.id?'selected':''}>${x.tipo==='diretoria'?'':'· '}${esc(x.sigla)}</option>`).join('')}</select>`}</td>
       <td><select data-act="adm-papel" data-v="${u.id}" aria-label="Perfil de ${esc(u.nome)}" ${trava?'disabled title="A própria conta de administração não muda aqui"':''}>${Object.entries(PAPEL).map(([k,t])=>`<option value="${k}" ${u.papel===k?'selected':''}>${t}</option>`).join('')}</select></td>
       <td>${u.trocar_senha==='SIM' ? `<span class="pill warn">Ainda não entrou</span>${u.convite_em?`<small class="note" style="display:block">Convite em ${esc(fmt(String(u.convite_em).slice(0,10)))}</small>`:''}` : u.senha_trocada_em ? `<span class="note">Feito em ${esc(fmt(String(u.senha_trocada_em).slice(0,10)))}</span>${u.papel!=='admin' && u.id!==EU().id?` <button class="mini" data-act="ac-zerar" data-v="${u.id}" title="Volta a conta para o primeiro acesso, como se ninguém tivesse entrado">Zerar acesso</button>`:''}` : '<span class="note">—</span>'}</td>
       <td>${u.trocar_senha==='SIM' ? '<span class="note">—</span>' : vistoPorUltimo(u) ? `<span class="note" title="${esc(String(u.ultimo_acesso))}">${vistoPorUltimo(u)}</span>` : '<span class="note">—</span>'}</td>
@@ -7862,6 +7862,10 @@ document.addEventListener('change', (ev)=>{
   if(a==='pz-reuniao'){ if(ev.target.value){ UI.reuniao = ev.target.value; if(REU.ativo){ REU.data = UI.reuniao; guardarReu(); } render(); } }
   if(a==='ag-arq' && ehAdmin()){ const l = [...ev.target.files]; if(l.length) importarAgenda(l); ev.target.value=''; }
   if(a==='adm-fpapel'){ ADM.fPapel = ev.target.value; render(); }
+  if(a==='adm-unidade' && ehAdmin()){ const u = DB.usuarios.find(x=>x.id===ev.target.dataset.v), nova = U(ev.target.value);
+    if(u && nova && u.id!==EU().id && !['admin','superintendente'].includes(u.papel) && u.unidade_id!==nova.id){
+      const de = U(u.unidade_id)?.sigla||''; u.unidade_id = nova.id; u.diretoria_id = diretoriaDe(nova.id)||'';
+      salvar(); render(); toast(`${u.nome} agora está em ${nova.sigla}${de?` (era ${de})`:''}`); } return; }
   if((a==='adm-papel' || a==='adm-ativo') && ehAdmin()){ const u = DB.usuarios.find(x=>x.id===ev.target.dataset.v);
     if(u && u.id!==EU().id){ if(a==='adm-papel') u.papel = ev.target.value; else u.ativo = ev.target.checked ? 'SIM' : 'NÃO';
       salvar(); render(); toast(a==='adm-papel' ? `${u.nome}: perfil ${PAPEL[u.papel]}` : `${u.nome} ${ativoU(u)?'ativa':'desligada'}`); } }
