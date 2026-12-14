@@ -362,6 +362,9 @@ textarea{width:100%;min-height:70px;resize:vertical}
 .excluir-box{display:flex;flex-wrap:wrap;gap:10px;align-items:center;border-top:1px solid var(--line);padding-top:12px}
 .top-right{display:flex;align-items:center;gap:10px;position:relative;flex-wrap:wrap}
 .quem-wrap{display:inline-flex;align-items:center;gap:6px}
+#faixa-vc{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:center;max-width:calc(100% - 24px);padding:10px 14px;border-radius:12px;background:#7a4b00;color:#fff;box-shadow:0 6px 24px rgba(0,0,0,.25);font-size:14px}
+#faixa-vc .btn{background:#fff;color:#7a4b00;border-color:#fff}
+.adm-vc select{min-width:260px;max-width:100%}
 .quem-wrap select{max-width:240px}
 .sino{position:relative;border:1px solid var(--line);background:var(--surface);border-radius:999px;width:40px;height:40px;display:grid;place-items:center;color:var(--ink)}
 .sino .badge{position:absolute;top:-4px;right:-4px;background:var(--crit);color:#fff;font-size:11px;font-weight:700;border-radius:999px;min-width:18px;height:18px;padding:0 5px;display:grid;place-items:center}
@@ -1701,9 +1704,10 @@ const FP = ()=>firebase.firestore.FieldPath.documentId();
 function consultasNuvem(eu){
   const fs = NUVEM.fs, uid = eu.id, q = [], col = (c)=>fs.collection(c), add = (c, ref)=>q.push([c, ref]);
   ['unidades','usuarios','agenda','rotulos','status','prioridades','modelos_pasta'].forEach(c=>add(c, col(c)));
-  ['notificacoes','compromissos','envios_whatsapp','registro_ia'].forEach(c=>add(c, col(c).where('usuario_id','==',uid)));
-  add('vistos', col('vistos').where(FP(),'==',uid)); add('agenda_fontes', col('agenda_fontes').where(FP(),'==',uid));
-  add('backups', col('backups').where('gerado_por','==',uid));
+  /* em "Ver como" a administração não lê o que é pessoal da pessoa (agenda, envios, assistente, backups) */
+  (NUVEM.verComo ? ['notificacoes'] : ['notificacoes','compromissos','envios_whatsapp','registro_ia']).forEach(c=>add(c, col(c).where('usuario_id','==',uid)));
+  add('vistos', col('vistos').where(FP(),'==',uid));
+  if(!NUVEM.verComo){ add('agenda_fontes', col('agenda_fontes').where(FP(),'==',uid)); add('backups', col('backups').where('gerado_por','==',uid)); }
   const unid = ['pastas','documentos','entregas','atribuicoes','registros','procedimentos','etapas','contatos','reunioes','fila_planner'];
   if(eu.papel==='admin'){ add('cargas', col('cargas').where('criado_por','==',uid)); add('solicitacoes', col('solicitacoes')); }
   else if(eu.papel==='superintendente'){
@@ -1744,7 +1748,7 @@ async function abrirNuvem(eu){
   document.body.classList.remove('sem-sessao'); $('#tela-login')?.remove();
   denormalizar(); render(); montarChat();
   /* agenda do Outlook ou do Google: lê uma vez por dia, quando a pessoa entra */
-  { const fo = fonteDe(eu.id); if(fo && fo.url && String(fo.lido_em||'').slice(0,10)!==hojeISO()) setTimeout(()=>sincronizarAgenda('silencio'), 3000); }
+  if(!NUVEM.verComo){ const fo = fonteDe(eu.id); if(fo && fo.url && String(fo.lido_em||'').slice(0,10)!==hojeISO()) setTimeout(()=>sincronizarAgenda('silencio'), 3000); }
 }
 /* Um ouvinte do Firestore: consulta ou documento. Cada um guarda o que trouxe em NUVEM.mapas[chave]. */
 function ouvir(c, ref, chave){
@@ -1805,10 +1809,10 @@ function agendarRender(){
 }
 document.addEventListener('focusout', ()=>{ if(NUVEM.renderPend){ NUVEM.renderPend = false; agendarRender(); } });
 /* grava só o que mudou desde a última leitura, documento por documento */
-function gravarNuvem(){ if(!NUVEM.pronto) return; clearTimeout(NUVEM.t); NUVEM.t = setTimeout(enviarMudancas, 300); }
+function gravarNuvem(){ if(NUVEM.verComo){ avisoSoLeitura(); return; } if(!NUVEM.pronto) return; clearTimeout(NUVEM.t); NUVEM.t = setTimeout(enviarMudancas, 300); }
 const ORDEM_GRAVA = ['unidades','usuarios','solicitacoes','pastas','documentos','entregas','atribuicoes','registros','procedimentos','etapas','contatos','reunioes','backups','fila_planner','entrada_planner','notificacoes','compromissos','agenda_fontes','registro_ia','vistos','cargas','agenda','rotulos','status','prioridades','modelos_pasta'];
 const limpoNuvem = (d)=>{ const x = JSON.parse(JSON.stringify(d)); delete x.id; return x; };
-async function enviarMudancas(){
+async function enviarMudancas(){ if(NUVEM.verComo) return;
   let erros = 0;
   const rodar = async (ops)=>{ for(let i=0; i<ops.length; i+=25){ const r = await Promise.allSettled(ops.slice(i, i+25).map(f=>f())); r.forEach(x=>{ if(x.status==='rejected') erros += x.reason===0 ? 0 : 1; }); } };
   for(const c of ORDEM_GRAVA){
@@ -2650,7 +2654,8 @@ function viewAdmin(){
   const nAdm = DB.usuarios.filter(u=>u.papel==='admin' && ativoU(u)).length;
   const num = (v,t)=>`<div><b class="num">${v}</b><span>${t}</span></div>`;
   return `<div class="head"><div><div class="eyebrow">Conta de administração</div><h1>Administração do portal</h1>
-    <p>Aqui ficam as cargas de planilha, a ligação com o Planner, os contatos e as contas. Esta conta vê só números: não abre demandas, registros, pastas nem atas das coordenações.</p></div></div>
+    <p>Aqui ficam as cargas de planilha, a ligação com o Planner, os contatos e as contas. Para conferir como cada perfil vê os cards, use <b>Ver como</b> (só leitura).</p></div></div>
+  ${blocoVerComo()}
   ${NUVEM.on && !DB.unidades.length ? `<section class="panel adm-prim"><div class="panel-h"><h2>Primeiro uso</h2></div><p>O banco ainda está vazio. Crie a estrutura (superintendência, diretorias, coordenações, status e prioridades). Depois, crie os acessos de quem já está nas equipes.</p><div class="toolbar"><button class="btn primary" data-act="nv-estrutura">Criar a estrutura</button></div></section>` : ''}
   ${(()=>{ const pend = DB.usuarios.filter(u=>ativoU(u) && u.trocar_senha==='SIM'), feitos = DB.usuarios.filter(u=>u.senha_trocada_em).length;
     return `<section class="panel adm-ac"><div class="panel-h"><h2>Acessos de quem já está nas equipes</h2><span class="note">${pend.length?`<b class="num">${pend.length}</b> ainda não ${pend.length===1?'fez':'fizeram'} o primeiro acesso`:''}${pend.length&&feitos?' · ':''}${feitos?`<b class="num">${feitos}</b> já ${feitos===1?'entrou':'entraram'}`:''}</span></div>
@@ -2662,9 +2667,9 @@ function viewAdmin(){
     <section class="panel"><div class="panel-h"><h2>Planner e Painel SIR</h2><span class="pill ${pl.length?'ok':'muted'}">${pl.length?'Ligado':'Sem carga'}</span></div>
       <div class="bk-conta">${num(pl.length,'Cards ligados')}${num(rotOk+'/'+rot.length,'Rótulos mapeados')}${num(plEx.length,'De exemplo')}</div>
       <p class="note">${ultPl?`Última sincronização: ${esc(ultPl)}.`:'Ainda sem sincronização real.'}${semBucket?` ${semBucket} card${semBucket>1?'s':''} sem coordenação pelo bucket.`:''}</p>
-      ${(()=>{ const l = (DB.cargas||[]).slice().sort((a,b)=>b.criado_em.localeCompare(a.criado_em)).slice(0,4); return l.length?`<ul class="adm-cargas">${l.map(c=>`<li><span class="pill ${c.status==='aplicada'?'ok':c.status==='erro'?'crit':'muted'}">${c.status==='aplicada'?'Aplicada':c.status==='erro'?'Erro':'Na fila'}</span> ${c.tipo==='painel'?'Painel SIR':'Comentários'} · ${esc(c.criado_em)}${c.resultado?` · ${Object.entries(c.resultado).filter(([k,v])=>v).map(([k,v])=>`${v} ${({novas:'novas',atualizadas:'atualizadas',falas:'falas da SIR',nao_achadas:'não achadas'})[k]||k}`).join(', ')}`:''}</li>`).join('')}</ul>`:''; })()}
+      ${(()=>{ const l = (DB.cargas||[]).slice().sort((a,b)=>b.criado_em.localeCompare(a.criado_em)).slice(0,4); return l.length?`<ul class="adm-cargas">${l.map(c=>`<li><span class="pill ${c.status==='aplicada'?'ok':c.status==='erro'?'crit':'muted'}">${c.status==='aplicada'?'Aplicada':c.status==='erro'?'Erro':'Na fila'}</span> ${({painel:'Painel SIR', comentarios:'Comentários', chat:'Chat do Planner', planner:'Exportação do Planner'})[c.tipo]||c.tipo} · ${esc(c.criado_em)}${c.resultado?` · ${Object.entries(c.resultado).filter(([k,v])=>v).map(([k,v])=>`${v} ${({novas:'novas',atualizadas:'atualizadas',falas:'falas da SIR',nao_achadas:'não achadas',mensagens:'mensagens',anexos:'anexos',repetidas:'já estavam',cards:'cards'})[k]||k}`).join(', ')}`:''}</li>`).join('')}</ul>`:''; })()}
       <p class="note">Não precisa da planilha para começar: o Planner traz as atividades do plano e cada nível encaminha para o seguinte. A carga do Painel é opcional, para trazer o histórico ou corrigir.</p>
-      <div class="toolbar"><button class="btn primary" data-act="pl-exportar">Trazer do Planner (Excel)</button><button class="btn" data-act="pz-importar">Importar Painel SIR</button><button class="btn" data-act="pz-comentarios">Comentários</button><button class="btn" data-act="pk-rotulos">Rótulos</button></div></section>
+      <div class="toolbar"><button class="btn primary" data-act="pl-exportar">Trazer do Planner (Excel)</button><button class="btn" data-act="pz-importar">Importar Painel SIR</button><button class="btn" data-act="pz-comentarios">Comentários</button><button class="btn" data-act="ac-abrir">Atualizações do chat</button><button class="btn" data-act="pk-rotulos">Rótulos</button></div></section>
     <section class="panel"><div class="panel-h"><h2>Contatos da SUBR</h2><span class="pill ${agEx?'muted':'ok'}">${agEx?'Exemplo':'Reais'}</span></div>
       <div class="bk-conta">${num(ag.length,'Contatos')}${num(ag.filter(c=>c.nivel==='central').length,'Nível central')}${num(regionaisAgenda().length,'Regionais')}</div>
       <p class="note">${agAt?`Atualizado em ${fmt(agAt)}. `:''}${Object.entries(fontes).filter(([f])=>f!=='exemplo').map(([f,n])=>`${esc(f==='nivel-central'?'Nível central':f==='DIR'?'Dirigentes':f)} ${n}`).join(' · ')}${susp?` · <b>${susp} e-mail${susp>1?'s':''} a conferir</b>`:''}</p>
@@ -3865,6 +3870,7 @@ const IA = {
   async n8n(chatInput, metadata){
     /* text/plain evita a checagem prévia de CORS; o n8n lê o corpo como texto e converte. O idToken é o login da pessoa:
        o n8n usa esse token para ler o Firestore, então as regras de acesso valem também para o assistente. */
+    if(NUVEM.verComo) throw new Error('No modo Ver como o assistente fica desligado.');
     const idToken = await obterToken();
     if(!idToken) throw new Error('sem login');
     const r = await fetch(IA_CONFIG.claudeUrl || IA_CONFIG.n8nUrl, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'},
@@ -4907,7 +4913,7 @@ Regras:
 - Mesmo que a lista seja longa, use um bloco só, com todas as mensagens; não divida, não resuma nem pule mensagens.
 - Comentários seus, se houver, só depois do bloco.`;
 function modalChatClaude(){
-  if(!ehSuper()) return;
+  if(!ehSuper() && !ehAdmin()) return;
   ATCHAT.desde = ATCHAT.desde || desdeChat(); ATCHAT.lista = [];
   modal(`<div class="modal-h"><div><div class="eyebrow">Planner da SIR</div><h2>Atualizações do chat (Claude no Chrome)</h2><p class="note">Traz as conversas do Chat da tarefa e os anexos de todos os cards de uma vez.</p></div>${xBtn}</div>
     <ol class="prose-ol"><li>Abra o plano SUBR no Planner, no Chrome.</li><li>Copie o prompt e cole no Claude do Chrome. Espere ele terminar de passar pelos cards.</li><li>Ele devolve as mensagens num bloco de código: use o botão <b>Copiar</b> do bloco, cole aqui, confira e grave.</li></ol>
@@ -4915,7 +4921,7 @@ function modalChatClaude(){
     <label class="field" for="ac-tab">O que o Claude devolveu<textarea id="ac-tab" rows="7" placeholder="Título do card | Bucket | Nome de quem escreveu | 23/11/2026 | 22:46 | Texto da mensagem">${esc(ATCHAT.txt)}</textarea></label>
     <p class="note">As mensagens ficam só no portal: não vão para o assistente nem para a IA do portal.</p>
     <div id="ac-prev"></div>
-    <div class="actions"><button type="button" class="btn" data-act="fechar">Cancelar</button><button class="btn" data-act="ac-separar">Conferir</button><button class="btn primary" data-act="ac-gravar" disabled>Gravar nos cards</button></div>`, 'cc-modal');
+    <div class="actions"><button type="button" class="btn" data-act="fechar">Cancelar</button><button class="btn" data-act="ac-separar">Conferir</button><button class="btn primary" data-act="ac-gravar" disabled>${ehAdmin()?'Enviar para o robô':'Gravar nos cards'}</button></div>`, 'cc-modal');
 }
 function cardPorTitulo(tit, bucket){
   const t = normTxt(tit).replace(/\s+/g,' ').trim(), b = normTxt(bucket||'').replace(/\s+/g,'');
@@ -4928,11 +4934,19 @@ function previaChatClaude(){
   const linhas = txt.split('\n').map(l=>l.trim()).filter(l=>l && !/^[-|:\s]+$/.test(l) && !/^\|?\s*t[ií]tulo\s*(\||\t)/i.test(l) && !/^`{3}/.test(l));
   ATCHAT.lista = linhas.map(l=>{ const c = l.replace(/^\||\|$/g,'').split(/\s*\|\s*|\t/).map(x=>x.trim()); if(c.length<4) return null;
     if(normTxt(c[2])==='anexo'){ const e = cardPorTitulo(c[0], c[1]), url = (c.slice(4).join('|').match(/https:\/\/\S+/)||[])[0] || '', nome = anonimizar(c[3]||'').slice(0,120);
-      return url ? {anexo:true, tit:c[0], e, nome:nome||url, url, ja: e && anexosDe(e).some(a=>a.url===url)} : null; }
+      return url ? {anexo:true, tit:c[0], bucket:c[1]||'', e, nome:nome||url, url, ja: e && anexosDe(e).some(a=>a.url===url)} : null; }
     const [tit, bucket, autor, data, hora, ...resto] = c, d = xlData(/^\d{1,2}\/\d{1,2}$/.test(data||'') ? `${data}/${new Date().getFullYear()}` : (data||'')), msg = anonimizar(resto.join(' / ')).slice(0,2000), e = cardPorTitulo(tit, bucket);
     const ja = e && msg && DB.registros.some(r=>r.entrega_id===e.id && r.tipo==='planner_chat' && normTxt(r.texto).replace(/\s+/g,' ').trim()===normTxt(msg).replace(/\s+/g,' ').trim());
-    return {tit, e, autor, data:d, hora:/^\d{1,2}:\d{2}$/.test(hora||'') ? hora : '', msg, ja, sir:sup.includes(normTxt(autor))}; }).filter(Boolean);
-  const el = $('#ac-prev'), b = $('[data-act=ac-gravar]'), achados = ATCHAT.lista.filter(x=>x.e);
+    return {tit, bucket:bucket||'', e, autor, data:d, hora:/^\d{1,2}:\d{2}$/.test(hora||'') ? hora : '', msg, ja, sir:sup.includes(normTxt(autor))}; }).filter(Boolean);
+  const el = $('#ac-prev'), b = $('[data-act=ac-gravar]');
+  /* administração: não lê os cards; confere a tabela e manda para o robô, que acha cada card e grava */
+  if(ehAdmin()){
+    const nM = ATCHAT.lista.filter(x=>!x.anexo && x.data && x.msg).length, nA = ATCHAT.lista.filter(x=>x.anexo).length, nC = new Set(ATCHAT.lista.map(x=>normTxt(x.tit))).size;
+    el.innerHTML = ATCHAT.lista.length ? `<p class="note"><b class="num">${nM}</b> mensagens${nA?` e <b class="num">${nA}</b> anexos`:''} de <b class="num">${nC}</b> cards. O robô acha cada card pelo título e pelo bucket e grava em até 10 minutos; mensagem repetida não entra duas vezes.</p>
+      <div class="table-scroll"><table class="adm-tab cc-tab"><thead><tr><th>Card</th><th>Quem · quando</th><th>Mensagem</th></tr></thead><tbody>${ATCHAT.lista.slice(0,300).map(x=>`<tr><td>${esc(x.tit)}</td><td>${x.anexo?'Anexo':esc(x.autor)+(x.data?' · '+fmt(x.data):'')+(x.hora?' '+esc(x.hora):'')}</td><td>${x.anexo?esc(x.nome):esc(x.msg)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="note" style="color:var(--crit)">Não achei linhas na tabela. Confira se colou a tabela inteira.</p>';
+    if(b) b.disabled = !(nM || nA); return;
+  }
+  const achados = ATCHAT.lista.filter(x=>x.e);
   if(!ATCHAT.lista.length){ el.innerHTML = '<p class="note" style="color:var(--crit)">Não achei linhas na tabela. Confira se colou a tabela inteira.</p>'; if(b) b.disabled = true; return; }
   const nao = [...new Set(ATCHAT.lista.filter(x=>!x.e).map(x=>x.tit))];
   if(!achados.length){
@@ -4945,6 +4959,14 @@ function previaChatClaude(){
   if(b) b.disabled = !achados.length;
 }
 function gravarChatClaude(){
+  if(ehAdmin()){
+    const linhas = ATCHAT.lista.filter(x=>x.anexo || (x.data && x.msg)).slice(0,2000).map(x=>x.anexo ? {anexo:true, titulo:x.tit, bucket:x.bucket, nome:x.nome, url:x.url}
+      : {titulo:x.tit, bucket:x.bucket, autor:String(x.autor||'').slice(0,80), data:x.data, hora:x.hora||'', texto:x.msg, sir:!!x.sir});
+    if(!linhas.length){ toast('Nada para enviar.'); return; }
+    DB.cargas.push({id:novoId('cg'), tipo:'chat', arquivo:'', linhas, status:'pendente', criado_por:EU().id, criado_em:agoraStr()});
+    const hoje = linhas.map(x=>x.data).filter(Boolean).sort().pop(); ATCHAT.desde = hoje || ATCHAT.desde; ATCHAT.txt = '';
+    salvar(); fechar(); render(); toast(`${linhas.length} linhas na fila. O robô grava nos cards em até 10 minutos.`); return;
+  }
   const todas = [...document.querySelectorAll('.cc-tab [data-ac]')].filter(c=>c.checked).map(c=>ATCHAT.lista[+c.dataset.ac]);
   const anexos = todas.filter(x=>x.e && x.anexo), marcadas = todas.filter(x=>x.e && !x.anexo && x.data);
   if(!marcadas.length && !anexos.length){ toast('Marque pelo menos uma linha.'); return; }
@@ -6917,7 +6939,7 @@ function viewPrivacidade(){
   ${sec('Quais dados', `<ul><li>Nome de quem registra, comenta ou explica uma atividade.</li><li>Nome, área, e-mail e telefone <b>institucionais</b> dos contatos.</li><li>Foto de perfil, opcional, para a equipe reconhecer quem é quem. A pessoa pode pedir para tirar a qualquer momento.</li><li>Registro de uso da IA: data, perfil e função usada, <b>sem o conteúdo</b> das perguntas.</li><li>Contatos da SUBR, das planilhas oficiais: nome, cargo, setor, ramal, telefones, e-mails, unidade no SEI, MASP e aniversário (só dia e mês, sem o ano). Só quem tem login vê; a finalidade é o contato de trabalho.</li></ul>
     <p><b>O portal não aceita</b> CPF, Cartão SUS ou dados de saúde de pessoas (dados sensíveis, art. 11). Ao salvar, o portal confere e bloqueia CPF e Cartão SUS.</p>`)}
   ${sec('Assistente e inteligência artificial', `<ul><li>O <b>assistente</b> responde primeiro pelo próprio portal, com as entregas, pastas, procedimentos e contatos que a pessoa pode ver. Essas respostas não saem do portal.</li><li>Só a pergunta que ele não sabe responder sozinho vai para o serviço de IA, quando a SES liga esse serviço. Vai só a parte dos dados ligada à pergunta, sem e-mail, telefone, comentários nem chat do Planner. A resposta aparece marcada como <b>Respondido com IA</b>.</li><li>Os atalhos que ele aprende (perguntas mais feitas, entregas e pastas mais abertas) ficam só no navegador da pessoa. Ela apaga quando quiser, no próprio assistente.</li><li>O serviço de IA (Claude, pela API da Anthropic, ou um modelo em servidor da SES) atua como <b>operador</b>: pelos termos comerciais, não pode treinar modelos com os dados. Como o processamento do Claude ocorre fora do Brasil, a contratação segue as regras de transferência internacional (art. 33 e Resolução CD/ANPD nº 19/2024) e precisa do aval do encarregado de dados. A chave do serviço fica num intermediário (Apps Script), nunca no portal, e só quem está logado consegue usar.</li><li>Antes de qualquer envio, o portal retira CPF, Cartão SUS, e-mails e telefones.</li><li>Quem decide e salva é sempre uma pessoa.</li></ul>`)}
-  ${sec('Quem acessa', `<p>Ferramenta de controle interno da diretoria, sem acesso público. Cada coordenação vê só os seus dados; a diretora vê tudo. Dentro da coordenação, todos veem as entregas, mas só quem está atribuído, a coordenação e a diretora editam. Na versão final, o acesso exige login institucional e essas regras ficam no servidor (regras do Firebase), não só na tela.</p><p>A <b>conta de administração</b> carrega as planilhas, liga o Planner e cuida das contas, mas não lê demandas, registros, pastas nem atas: as cargas do Painel passam pelo robô do portal.</p>`)}
+  ${sec('Quem acessa', `<p>Ferramenta de controle interno da diretoria, sem acesso público. Cada coordenação vê só os seus dados; a diretora vê tudo. Dentro da coordenação, todos veem as entregas, mas só quem está atribuído, a coordenação e a diretora editam. Na versão final, o acesso exige login institucional e essas regras ficam no servidor (regras do Firebase), não só na tela.</p><p>A <b>conta de administração</b> carrega as planilhas, liga o Planner e cuida das contas. Para suporte, ela pode usar <b>Ver como</b>: vê o portal como a superintendência, uma diretora ou um(a) coordenador(a) vê, só para leitura, sem gravar nada. A agenda pessoal, os envios de lembrete, o assistente e os backups de cada pessoa ficam de fora.</p>`)}
   ${sec('Por quanto tempo', `<p>Os registros ficam guardados enquanto forem necessários à gestão das entregas e conforme a tabela de temporalidade de documentos do Estado. Contatos que deixam de ser úteis devem ser excluídos.</p>`)}
   ${sec('Direitos de quem aparece no portal', `<p>Qualquer pessoa citada pode pedir confirmação, acesso, correção ou exclusão dos seus dados (art. 18), pelo canal do Encarregado. Pelo portal, a equipe corrige ou exclui um contato direto na ficha.</p>`)}
   ${sec('Agenda e WhatsApp (opcional)', `<ul><li><b>Meu dia</b> e os compromissos cadastrados são vistos só pela própria pessoa.</li><li>O link iCal da agenda do Outlook ou do Google é guardado só para a pessoa e para o robô dos lembretes, e não aparece nas exportações.</li><li>Os <b>lembretes no WhatsApp</b> só são enviados para quem ligou a opção e deu consentimento (art. 7º, I e art. 8º). A data do consentimento fica registrada. Para parar: desligar em Meu dia ou responder SAIR.</li><li>A mensagem leva só horários e títulos de compromissos e entregas, e passa pelos servidores do WhatsApp (Meta), que atua como operador. Não envie dados de pacientes.</li><li>O registro de envios guarda quem recebeu, quando e qual modelo, nunca o texto.</li><li>Os avisos preparados pelo assistente abrem o WhatsApp de quem envia: nada sai sem a pessoa apertar enviar.</li></ul>`)}
@@ -7454,9 +7476,38 @@ function render(){
   marcarAcesso();
   mostrarAtivos();
 }
+/* ---------- Ver como (só leitura): a administração abre o portal com as consultas e a tela de outra pessoa ---------- */
+function blocoVerComo(){
+  if(!NUVEM.on) return '';
+  const grupos = [['superintendente','SIR'],['diretora','Direção'],['coordenador','Coordenação']];
+  const ops = grupos.map(([p,t])=>{ const l = DB.usuarios.filter(u=>ativoU(u) && u.papel===p).sort((a,b)=>(U(a.unidade_id)?.sigla||'').localeCompare(U(b.unidade_id)?.sigla||'') || a.nome.localeCompare(b.nome));
+    return l.length ? `<optgroup label="${t}">${l.map(u=>`<option value="${u.id}">${esc(u.nome)} · ${esc(U(u.unidade_id)?.sigla||'')}</option>`).join('')}</optgroup>` : ''; }).join('');
+  return `<section class="panel adm-vc"><div class="panel-h"><h2>Ver como</h2><span class="pill muted">Só leitura</span></div>
+    <p class="note">Abre o portal exatamente como a pessoa vê: cards, comentários, pastas, Planner e notificações. Nada é gravado e o assistente fica desligado. A agenda pessoal, os envios de lembrete e os backups dela não são abertos.</p>
+    ${ops ? `<div class="toolbar"><select id="vc-quem" aria-label="Pessoa">${ops}</select><button class="btn primary" data-act="ver-como">Ver como</button></div>` : '<p class="note">Ainda não há acessos de SIR, direção ou coordenação.</p>'}</section>`;
+}
+async function verComo(uid){
+  const alvo = DB.usuarios.find(u=>u.id===uid); if(!alvo || !ehAdmin()) return;
+  NUVEM.verComo = {id:alvo.id, nome:alvo.nome, papel:alvo.papel, sigla:U(alvo.unidade_id)?.sigla||''};
+  /* sem disparar a troca de rota no meio da troca de dados */
+  try{ history.replaceState(null, '', location.pathname + location.search); }catch(e){}
+  clearTimeout(NUVEM.t); pararOuvintes(); UI.pasta = null; UI.tab = 'geral'; fechar();
+  telaLogin('carregando');
+  try{ await abrirNuvem({...alvo}); faixaVerComo(); toast('Vendo como '+alvo.nome+' (só leitura)'); }
+  catch(e){ console.error(e); NUVEM.verComo = null; telaLogin('erro', 'Não consegui abrir como essa pessoa. Confira se as regras novas do Firebase foram publicadas.'); }
+}
+function faixaVerComo(){
+  $('#faixa-vc')?.remove(); const v = NUVEM.verComo; if(!v) return;
+  const papel = {superintendente:'SIR', diretora:'Direção', coordenador:'Coordenação'}[v.papel] || v.papel;
+  const f = document.createElement('div'); f.id = 'faixa-vc'; f.setAttribute('role','status');
+  f.innerHTML = `<span>👁 Vendo como <b>${esc(v.nome)}</b> · ${esc(papel)}${v.sigla?' · '+esc(v.sigla):''} — só leitura, nada é gravado</span><button class="btn small" data-act="sair-ver-como">Voltar à administração</button>`;
+  document.body.appendChild(f);
+}
+let SL_T = 0;
+function avisoSoLeitura(){ const t = Date.now(); if(t - SL_T < 4000) return; SL_T = t; toast('Ver como: só leitura. Nada foi gravado.'); }
 /* Visto por último: cada pessoa marca no próprio cadastro quando abriu o portal (no máximo uma gravação por hora). */
 function marcarAcesso(){
-  if(!NUVEM.on || !NUVEM.pronto) return; const eu = DB.usuarios.find(u=>u.id===EU().id); if(!eu || eu.trocar_senha==='SIM' || !ativoU(eu)) return;
+  if(!NUVEM.on || !NUVEM.pronto || NUVEM.verComo) return; const eu = DB.usuarios.find(u=>u.id===EU().id); if(!eu || eu.trocar_senha==='SIM' || !ativoU(eu)) return;
   const agora = agoraStr(), ult = String(eu.ultimo_acesso||'');
   if(ult && (new Date(agora.replace(' ','T')) - new Date(ult.replace(' ','T'))) < 3600e3) return;
   eu.ultimo_acesso = agora; salvar();
@@ -7510,7 +7561,7 @@ function talvezTour(){
   if(!TOUR.on) $('#tour')?.remove();
   if(TOUR.on){ clearTimeout(TOUR.tr); TOUR.tr = setTimeout(mostrarPassoTour, 60); return; }
   try{ if(sessionStorage.getItem('portal-sem-tour')) return; }catch(e){}
-  if(ehAdmin() || !EU() || !document.querySelector('.side')) return;
+  if(ehAdmin() || NUVEM.verComo || !EU() || !document.querySelector('.side')) return;
   if(document.body.classList.contains('sem-sessao') || $('#tela-login') || $('#layer .modal')) return;
   const v = meuVisto(); if(v.tour) return;
   clearTimeout(TOUR.t); TOUR.t = setTimeout(()=>{ if(!TOUR.on && EU() && !ehAdmin() && !document.body.classList.contains('sem-sessao') && !$('#tela-login') && !meuVisto().tour && !$('#layer .modal')) iniciarTour(); }, 900);
@@ -7693,6 +7744,8 @@ document.addEventListener('click', (ev)=>{
   if(a==='ag-sigla'){ AG.fSigla = v; render(); return; }
   if(a==='ag-ir'){ document.getElementById('ag-'+v)?.scrollIntoView({behavior:'smooth', block:'start'}); const c = document.getElementById('ag-'+v); if(c){ c.classList.add('destaque'); setTimeout(()=>c.classList.remove('destaque'), 1600); } return; }
   if(a==='ag-copiar'){ (navigator.clipboard?.writeText(v)||Promise.reject()).then(()=>toast(`Copiado: ${v}`)).catch(()=>toast(v)); return; }
+  if(a==='ver-como'){ const v = $('#vc-quem')?.value; if(v) verComo(v); return; }
+  if(a==='sair-ver-como'){ NUVEM.verComo = null; location.hash = '#admin'; location.reload(); return; }
   if(a==='ag-importar'){ if(ehAdmin()) modalImportarAgenda(); return; }
   if(a==='ag-excel') return exportarAgenda();
   if(a==='mt-add'){ const e = E(el.dataset.id), t = ($('#mt-novo')?.value||'').trim(); if(!t || !podeChecklist(e)) return; if(!guardaLGPD([t])) return;
