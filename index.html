@@ -2517,7 +2517,7 @@ const folhas = (id)=>desc(id).filter(x=>!filhos(x).length);
 const corDe = (id)=>{ const u=[...caminho(id)].reverse().find(x=>x.cor); return u?`var(--c-${u.cor})`:'var(--accent)'; };
 /* Superintendente: as demandas que ficam na SIR sem estar com ela (ex.: da assessoria do subsecretário) podem sair da vista */
 /* a superintendente pode tirar qualquer card do portal (fica guardado, o robô não traz de novo; no Planner continua) */
-const botaoExcluirCard = (e)=>ehSuper() && !NUVEM.verComo ? `<button class="btn danger" data-act="excluir-card" data-v="${e.id}" title="Tira o card do portal para todos. No Planner ele continua.">Excluir card</button>` : '';
+const botaoExcluirCard = (e)=>ehSuper() ? `<button class="btn danger" data-act="excluir-card" data-v="${e.id}" title="Tira o card do portal para todos. No Planner ele continua.">Excluir card</button>` : '';
 const soMinhasSir = (l)=>ehSuper() && UI.soMinhasSir!==false ? l.filter(e=>e.unidade_id!==CONFIG.raiz || atribuidosDe(e.id).includes(EU().id)) : l;
 const entregasDe = (id)=>{ const ids=desc(id); return DB.entregas.filter(e=>ids.includes(e.unidade_id) && (!soAtribuidas() || podeVerEntrega(e))); };
 const pastasDe = (id)=>DB.pastas.filter(p=>p.unidade_id===id);
@@ -7773,7 +7773,7 @@ document.addEventListener('click', (ev)=>{
   if(a==='boletim'){ UI.relEscopo=v; return ir('relatorios'); }
   if(a==='verproc') return modalVerProc(v);
   if(a==='novoproc') return modalProc(v, el.dataset.p);
-  if(a==='excluir-card'){ const e = E(v); if(!e || !ehSuper()) return;
+  if(a==='excluir-card'){ const e = E(v); if(!e || !ehSuper()) return; if(NUVEM.verComo){ avisoSoLeitura(); return; }
     if(el.dataset.ok!=='1'){ el.dataset.ok='1'; el.textContent = e.unidade_id===CONFIG.raiz ? 'Confirmar exclusão' : `Excluir também para a ${U(e.unidade_id)?.sigla||'coordenação'}?`; return; }
     if(NUVEM.on){ e.descartada='SIM'; e.descartada_em=agoraStr(); e.descartada_por=EU().id; salvar(); }
     else { DB.entregas = DB.entregas.filter(x=>x.id!==v); DB.atribuicoes = DB.atribuicoes.filter(x=>x.entrega_id!==v); DB.registros = DB.registros.filter(x=>x.entrega_id!==v); salvar(); }
