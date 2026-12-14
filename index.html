@@ -2516,6 +2516,8 @@ function caminho(id){ const c=[]; let u=U(id); while(u){ c.unshift(u); if(u.id==
 const folhas = (id)=>desc(id).filter(x=>!filhos(x).length);
 const corDe = (id)=>{ const u=[...caminho(id)].reverse().find(x=>x.cor); return u?`var(--c-${u.cor})`:'var(--accent)'; };
 /* Superintendente: as demandas que ficam na SIR sem estar com ela (ex.: da assessoria do subsecretário) podem sair da vista */
+/* a superintendente pode tirar qualquer card do portal (fica guardado, o robô não traz de novo; no Planner continua) */
+const botaoExcluirCard = (e)=>ehSuper() && !NUVEM.verComo ? `<button class="btn danger" data-act="excluir-card" data-v="${e.id}" title="Tira o card do portal para todos. No Planner ele continua.">Excluir card</button>` : '';
 const soMinhasSir = (l)=>ehSuper() && UI.soMinhasSir!==false ? l.filter(e=>e.unidade_id!==CONFIG.raiz || atribuidosDe(e.id).includes(EU().id)) : l;
 const entregasDe = (id)=>{ const ids=desc(id); return DB.entregas.filter(e=>ids.includes(e.unidade_id) && (!soAtribuidas() || podeVerEntrega(e))); };
 const pastasDe = (id)=>DB.pastas.filter(p=>p.unidade_id===id);
@@ -5823,6 +5825,7 @@ function vistaGraficos(l){
 /* ---------- Detalhe da tarefa, como no Planner ---------- */
 function modalTarefaPK(id){
   const e = E(id); if(!e) return;
+  lerAoAbrir(e);
   const lig = !!e.planner_id && !/^(exemplo|simulado|teste)/.test(e.planner_id), ger = podeGerir(e.unidade_id), sup = ehSuper();
   const podeStatus = ger || sup || podeEditarEntrega(e), podeCampos = !lig && ger;
   const {l:ps, chefia} = pessoasCard(e), ck = checklistDe(e), an = anexosDe(e), regs = registrosDe(e.id).slice(0,12);
@@ -5856,7 +5859,7 @@ function modalTarefaPK(id){
       ${regs.map(r=>`<div class="pk-com ${r.tipo==='planner_chat'?'chat':''}"><b>${esc(r.autor)}</b> <span class="note num">${fmt(r.data)}${r.hora?' '+esc(r.hora):''}${r.tipo==='planner_chat'?' · no chat do Planner':r.tipo==='sir'?' · SIR':''}</span><p>${esc(r.texto)}</p></div>`).join('')||'<p class="note">Sem registros no portal.</p>'}
       ${e.ultimo_a_falar?`<p class="note">No chat do Planner, falou por último: ${esc(e.ultimo_a_falar)}.</p>`:''}
       ${e.planner_id && podeRegistrarPauta(e)?`<button class="btn small" data-act="cc-abrir" data-id="${e.id}">Colar o chat do Planner</button>`:''}</div>
-    <div class="actions"><span class="note">${lig?`Card do Planner · ${estadoPlanner(e)}`:'Só no portal'}</span><button class="btn" data-act="abrir" data-id="${e.id}">Abrir ficha completa</button><button class="btn primary" data-act="fechar">Fechar</button></div>
+    <div class="actions"><span class="note">${lig?`Card do Planner · ${estadoPlanner(e)}`:'Só no portal'}</span>${botaoExcluirCard(e)}<button class="btn" data-act="abrir" data-id="${e.id}">Abrir ficha completa</button><button class="btn primary" data-act="fechar">Fechar</button></div>
   </div>`, 'pk-modal');
 }
 
@@ -6033,6 +6036,15 @@ const mudancasVer = (e)=>{ const l = mudancas(e, meuVisto().lidos[e.id]); return
 const naoLido = (e)=>marcadoDepois(e) || mudancas(e, meuVisto().lidos[e.id]).length > 0;
 function marcarNaoLido(id){ const v = meuVisto(); v.depois = v.depois||{}; v.depois[id] = agoraStr(); }
 const mudouDesdeEntrada = (e)=>{ const ant = NOV.anterior[EU().id]; return !!ant && mudancas(e, ant[e.id]).length > 0; };
+/* Abriu o card: fica como lido na hora (como no e-mail). O quadro "o que mudou" continua aparecendo
+   enquanto o card está aberto, com o botão para voltar a marcar como não lido. */
+function lerAoAbrir(e){
+  if(!e || ehAdmin() || NUVEM.verComo) return;
+  if(NOV.manterNaoLido === e.id){ NOV.manterNaoLido = null; return; }
+  if(!naoLido(e)){ if(NOV.aberto && NOV.aberto.id !== e.id) NOV.aberto = null; return; }
+  NOV.aberto = {id:e.id, l:mudancasVer(e), depois:marcadoDepois(e) ? String(meuVisto().depois[e.id]) : ''};
+  marcarLido([e.id]); salvar(); renderTopo(); render();
+}
 function marcarLido(ids, uid){
   uid = uid || EU().id;
   /* para outra pessoa: só se ela já entrou (na primeira entrada tudo vira ponto de partida) */
@@ -6067,6 +6079,8 @@ function faixaNovidades(){
 }
 const etiquetaNovidade = (e)=>{ if(!naoLido(e)) return ''; const l = mudancasVer(e); return `<span class="nv-tag ${l[0]==='Marcado para ver depois'?'depois':''}" title="${esc(l.join(' · '))}">${l[0]==='Card novo'?'Novo':l[0]==='Marcado para ver depois'?'Ver depois':'Alterado'}</span>`; };
 function caixaNovidades(e){
+  const ab = NOV.aberto && NOV.aberto.id===e.id && !naoLido(e) ? NOV.aberto : null;
+  if(ab && ab.l.length) return `<div class="nv-box"><div><b>${ab.depois?`Você tinha marcado para ver depois (${esc(ab.depois.slice(8,10)+'/'+ab.depois.slice(5,7))})`:'O que mudou desde a sua última leitura'}</b> <span class="note">· agora está como lido</span><ul>${ab.l.filter(x=>x!=='Marcado para ver depois').map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div><button class="btn small" data-act="nv-depois" data-id="${e.id}" title="Fica em destaque até você abrir de novo">Marcar como não lido</button></div>`;
   if(!naoLido(e)) return `<div class="nv-depois"><button class="mini" data-act="nv-depois" data-id="${e.id}" title="Fica em destaque até você marcar como lido">Marcar como não lido</button></div>`;
   const l = mudancasVer(e);
   return `<div class="nv-box"><div><b>${l[0]==='Marcado para ver depois'?`Você marcou para ver depois (${esc(String(meuVisto().depois[e.id]).slice(8,10)+'/'+String(meuVisto().depois[e.id]).slice(5,7))})`:'O que mudou desde a sua última leitura'}</b><ul>${l.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div><button class="btn small primary" data-act="nv-lido" data-id="${e.id}">Marcar como lido</button></div>`;
@@ -7254,10 +7268,12 @@ function blocoMiniTarefas(e){
 }
 function modalEntrega(id){
   const e = E(id), pa = P(e.pasta_id), u = U(e.unidade_id), p = prazo(e), regs = registrosDe(id);
+  lerAoAbrir(e);
   const ed = podeEditarEntrega(e), ger = podeGerir(e.unidade_id), atr = atribuidosDe(e.id);
   const cands = [...new Set([...pessoasDe(e.unidade_id).filter(x=>x.papel!=='leitura').map(x=>x.id), ...atr.filter(i=>!ehApoio(i,e))])].map(i=>DB.usuarios.find(x=>x.id===i)).filter(Boolean);
   modal(`<div class="modal-h"><div><div class="eyebrow"><span class="dot" style="background:${corDe(e.unidade_id)}"></span>${esc(u.sigla)} · ${esc(pa?pa.nome:'Sem pasta')}</div>
       <h2>${sim(e.prioridade_diretoria)?'<span class="star">★</span> ':''}${esc(e.titulo)}${pillOrigem(e)}</h2></div>${xBtn}</div>
+    ${ehAdmin()||NUVEM.verComo?'':caixaNovidades(e)}
     <div class="info">
       <div><small>Status</small><b>${esc(statusNome(e.status))}</b></div><div><small>Andamento</small><b class="num">${e.percentual}%</b></div>
       <div><small>Prazo</small><span class="pill ${p.cls}">${p.txt}</span></div><div><small>Responsáveis</small><b class="resp">${avatares(atr, 22)}${esc(e.responsavel)}</b></div>
@@ -7266,7 +7282,7 @@ function modalEntrega(id){
     ${blocoPlannerDetalhes(e)}
     ${destinosEnc(e).length ? `<div class="enc-modal"><span class="note">Está na <b>${esc(u.sigla)}</b>.</span>${ctlEncaminhar(e)}</div>` : ''}
     ${e.descricao||e.ref_externa?`<div class="origem">${e.ref_externa?`<span class="note">${esc(e.ref_externa)}</span>`:''}${e.descricao?`<p>${esc(e.descricao).replace(/\n/g,'<br>')}</p>`:''}</div>`:''}
-    <div class="actions" style="justify-content:flex-start"><button class="btn" data-act="resumo" data-id="${e.id}">Resumo para responder</button>${ehSuper() && e.unidade_id===CONFIG.raiz?`<button class="btn danger" data-act="excluir-card" data-v="${e.id}" title="Tira o card do portal. No Planner ele continua.">Excluir card</button>`:''}${e.planner_id && podeRegistrarPauta(e)?`<button class="btn" data-act="cc-abrir" data-id="${e.id}">Colar o chat do Planner</button>`:''}
+    <div class="actions" style="justify-content:flex-start"><button class="btn" data-act="resumo" data-id="${e.id}">Resumo para responder</button>${botaoExcluirCard(e)}${e.planner_id && podeRegistrarPauta(e)?`<button class="btn" data-act="cc-abrir" data-id="${e.id}">Colar o chat do Planner</button>`:''}
       ${ger && atr.filter(x=>x!==EU().id).length && e.status!=='concluida' ? `<button class="btn" data-act="aviso-entrega" data-id="${e.id}">Lembrar no WhatsApp</button>` : ''}
       ${ehDiretora()?`<button class="btn" data-act="pd" data-id="${e.id}">${sim(e.prioridade_diretoria)?'Tirar das prioridades da diretoria':'Marcar como prioridade da diretoria'}</button>`:''}</div>
     ${blocoMiniTarefas(e)}
@@ -7757,8 +7773,8 @@ document.addEventListener('click', (ev)=>{
   if(a==='boletim'){ UI.relEscopo=v; return ir('relatorios'); }
   if(a==='verproc') return modalVerProc(v);
   if(a==='novoproc') return modalProc(v, el.dataset.p);
-  if(a==='excluir-card'){ const e = E(v); if(!e || !ehSuper() || e.unidade_id!==CONFIG.raiz) return;
-    if(el.dataset.ok!=='1'){ el.dataset.ok='1'; el.textContent='Confirmar exclusão'; return; }
+  if(a==='excluir-card'){ const e = E(v); if(!e || !ehSuper()) return;
+    if(el.dataset.ok!=='1'){ el.dataset.ok='1'; el.textContent = e.unidade_id===CONFIG.raiz ? 'Confirmar exclusão' : `Excluir também para a ${U(e.unidade_id)?.sigla||'coordenação'}?`; return; }
     if(NUVEM.on){ e.descartada='SIM'; e.descartada_em=agoraStr(); e.descartada_por=EU().id; salvar(); }
     else { DB.entregas = DB.entregas.filter(x=>x.id!==v); DB.atribuicoes = DB.atribuicoes.filter(x=>x.entrega_id!==v); DB.registros = DB.registros.filter(x=>x.entrega_id!==v); salvar(); }
     fechar(); render(); toast(`"${e.titulo}" excluído. No Planner o card continua.`); return; }
@@ -7820,7 +7836,7 @@ document.addEventListener('click', (ev)=>{
   if(a==='pk-feitas'){ PZ.verFeitas[v] = !PZ.verFeitas[v]; render(); return; }
   if(a==='pk-limpar'){ Object.assign(PZ, {fBucket:'', fRot:'', fPrior:'', fProg:'', fCor:'', fPrazo:'', fPessoa:'', fNov:'', busca:''}); render(); return; }
   if(a==='nv-filtro'){ PZ.fNov = v; if(PZ.vista==='pauta') PZ.vista = 'quadro'; render(); return; }
-  if(a==='nv-depois'){ marcarNaoLido(el.dataset.id); salvar(); render(); if($('#layer .pk-det')) modalTarefaPK(el.dataset.id); toast('Marcado como não lido. Fica em destaque até você marcar como lido.'); return; }
+  if(a==='nv-depois'){ marcarNaoLido(el.dataset.id); NOV.aberto = null; salvar(); renderTopo(); render(); NOV.manterNaoLido = el.dataset.id; if($('#layer .pk-det')) modalTarefaPK(el.dataset.id); else if($('#layer .modal') && E(el.dataset.id)) modalEntrega(el.dataset.id); NOV.manterNaoLido = null; toast('Marcado como não lido. Fica em destaque até você marcar como lido.'); return; }
   if(a==='nv-lido'){ marcarLido([el.dataset.id]); salvar(); renderTopo(); render(); if($('#layer .pk-det')) modalTarefaPK(el.dataset.id); return; }
   if(a==='nv-tudo'){ const l = baseVistaPK().filter(naoLido).map(e=>e.id); marcarLido(l); salvar(); renderTopo(); render(); toast(`${l.length} card${l.length===1?'':'s'} marcado${l.length===1?'':'s'} como lido${l.length===1?'':'s'}.`); return; }
   if(a==='pk-ord'){ if(PZ.ordGrade===v) PZ.ordInv = !PZ.ordInv; else { PZ.ordGrade = v; PZ.ordInv = false; } render(); return; }
