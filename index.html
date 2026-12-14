@@ -2350,7 +2350,7 @@ function viewManual(){
   /* Só a superintendência (e quem dá suporte) vê os manuais de todos os perfis; cada um dos outros vê só o seu */
   const meu = MANUAIS[EU().papel] ? EU().papel : 'equipe', todos = ehSuper() || ehAdmin();
   const p = todos && MANUAIS[MAN.perfil] ? MAN.perfil : meu, m = MANUAIS[p];
-  return `<div class="head"><div><div class="eyebrow">Manual · ${esc(m.titulo)}</div><h1>Como usar o Portal SIR</h1><p>${esc(m.resumo)}</p></div><div class="man-btns">${ehAdmin()?'':'<button class="btn" data-act="tour-rever">Rever o passeio</button>'}<button class="btn" data-act="man-imprimir">Imprimir ou salvar em PDF</button></div></div>
+  return `<div class="head"><div><div class="eyebrow">Manual · ${esc(m.titulo)}</div><h1>Como usar o Portal SIR</h1><p>${esc(m.resumo)}</p></div><div class="man-btns">${ehAdmin()?'':'<button class="btn" data-act="tour-rever">Rever o passeio</button>'+(podePauta()?'<button class="btn" data-act="tour-rever" data-v="planner">Passeio do Planner</button>':'')+(ehDiretora()?'<button class="btn" data-act="tour-rever" data-v="dir">Passeio da diretoria</button>':'')+'<button class="btn" data-act="tour-rever" data-v="coord">Passeio da coordenação</button>'}<button class="btn" data-act="man-imprimir">Imprimir ou salvar em PDF</button></div></div>
   ${todos ? `<div class="man-abas" role="tablist" aria-label="Manual por perfil">${Object.entries(MANUAIS).map(([k,x])=>`<button role="tab" aria-selected="${k===p}" data-act="man-perfil" data-v="${k}">${esc(x.titulo)}${k===EU().papel?' (o seu)':''}</button>`).join('')}</div>` : ''}
   <div class="panel priv-doc man-doc">${m.corpo().join('')}</div>`;
 }
@@ -2550,7 +2550,7 @@ function prazo(e){
 const atrasada = (e)=>e.status!=='concluida' && diasAte(e.prazo)<0;
 const pedeAtencao = (e)=>e.status!=='concluida' && (atrasada(e) || e.impedimento || sim(e.prioridade_diretoria) || e.prioridade==='urgente' || (e.prioridade==='alta' && diasAte(e.prazo)<=7));
 function resumo(l){ return {curso:l.filter(e=>e.status!=='concluida').length, atras:l.filter(atrasada).length, bloq:l.filter(e=>e.status!=='concluida'&&e.impedimento).length, concl:l.filter(e=>e.status==='concluida').length, total:l.length}; }
-function ordenarAtencao(a,b){ const r=(e)=>atrasada(e)?0:e.impedimento?1:sim(e.prioridade_diretoria)?2:3; return r(a)-r(b) || a.prazo.localeCompare(b.prazo); }
+function ordenarAtencao(a,b){ const r=(e)=>atrasada(e)?0:e.impedimento?1:sim(e.prioridade_diretoria)?2:3; return r(a)-r(b) || (a.prazo||'').localeCompare(b.prazo||''); }
 
 /* ---------- Utilidades de tela ---------- */
 const $ = (s)=>document.querySelector(s);
@@ -2862,7 +2862,7 @@ function painelEncaminhar(id){
     return `<div class="enc-item" style="--cc:${corDe(e.unidade_id)}"><button class="enc-txt" data-act="abrir" data-id="${e.id}"><b>${esc(e.titulo)}</b>
       <small><span class="pill ${p.cls}">${p.txt}</span>${e.planner_bucket?` · bucket ${esc(e.planner_bucket)}`:''}${e.encaminhada_de && e.encaminhada_de!==id && U(e.encaminhada_de)?` · veio da ${esc(U(e.encaminhada_de).sigla)}`:''}</small></button>
       <div class="enc-acoes">${ctlEncaminhar(e)}<button class="mini" data-act="enc-fica" data-v="${e.id}" data-x="${fica?'0':'1'}">${fica?'Voltar para encaminhar':'Fica com '+quem}</button></div></div>`; };
-  return `<section class="panel enc-box"><div class="panel-h"><h2>Para encaminhar</h2><span>${l.length?`<span class="pill warn num">${l.length}</span>`:'<span class="pill ok">Em dia</span>'}
+  return `<section class="panel enc-box" data-tour="encaminhar"><div class="panel-h"><h2>Para encaminhar</h2><span>${l.length?`<span class="pill warn num">${l.length}</span>`:'<span class="pill ok">Em dia</span>'}
       <span class="note">${sup?'Cards na SIR sem ninguém marcado no Planner. Mande para a diretoria que vai cuidar.':'Cards na diretoria sem ninguém marcado no Planner. Mande para a coordenação que vai cuidar.'}</span></span></div>
     ${l.length?`<div class="enc-lista">${l.map(e=>linha(e,false)).join('')}</div>`:`<div class="vazio-box">Nada esperando. Card com alguém marcado no Planner vai direto para essa pessoa; aqui aparece só o que chegar ${sup?'na SIR':'na diretoria'} sem ninguém marcado.</div>`}
     ${ficam.length?`<details class="pl-hist"><summary>Ficam com ${quem} (${ficam.length})</summary><div class="enc-lista">${ficam.map(e=>linha(e,true)).join('')}</div></details>`:''}</section>`;
@@ -2875,7 +2875,7 @@ function painelSemResp(id){
 }
 function viewSuper(){
   const raiz = U(CONFIG.raiz), dirs = filhos(CONFIG.raiz), todas = soMinhasSir(entregasDe(CONFIG.raiz)), k = indicadoresDe(todas);
-  const prior = todas.filter(e=>e.status!=='concluida' && sim(e.prioridade_diretoria)).sort((a,b)=>a.prazo.localeCompare(b.prazo));
+  const prior = todas.filter(e=>e.status!=='concluida' && sim(e.prioridade_diretoria)).sort((a,b)=>(a.prazo||'').localeCompare(b.prazo||''));
   const aten = todas.filter(e=>atrasada(e) || (e.status!=='concluida' && e.impedimento)).sort(ordenarAtencao);
   return `<div class="head"><div><div class="eyebrow">Visão da superintendência</div><h1>${esc(raiz.sigla)}: como estão as diretorias</h1>
       <p>Um retrato das ${dirs.length} diretorias em ${fmt(hojeISO())}. Clique numa diretoria para ver as prioridades e o que pede atenção.</p></div>
@@ -2900,9 +2900,9 @@ function viewSuper(){
 }
 function viewSuperDiretoria(id){
   const d = U(id), l = entregasDe(id), k = indicadoresDe(l), dir = pessoasDe(id).filter(u=>u.papel==='diretora');
-  const prior = l.filter(e=>e.status!=='concluida' && sim(e.prioridade_diretoria)).sort((a,b)=>a.prazo.localeCompare(b.prazo));
+  const prior = l.filter(e=>e.status!=='concluida' && sim(e.prioridade_diretoria)).sort((a,b)=>(a.prazo||'').localeCompare(b.prazo||''));
   const aten = l.filter(e=>atrasada(e) || (e.status!=='concluida' && e.impedimento)).sort(ordenarAtencao);
-  const prox = l.filter(e=>e.status!=='concluida' && diasAte(e.prazo)>=0 && diasAte(e.prazo)<=14).sort((a,b)=>a.prazo.localeCompare(b.prazo));
+  const prox = l.filter(e=>e.status!=='concluida' && diasAte(e.prazo)>=0 && diasAte(e.prazo)<=14).sort((a,b)=>(a.prazo||'').localeCompare(b.prazo||''));
   return `<div class="head"><div><div class="eyebrow"><a href="#${CONFIG.raiz}">Visão da superintendência</a> › diretoria · só leitura</div><h1>${esc(d.sigla)}</h1>
       <p>${esc(d.nome||'')}${dir.length?` · Direção: ${dir.map(u=>esc(u.nome)).join(', ')}`:''}</p></div>
     <span class="toolbar"><button class="btn" data-act="boletim" data-v="${id}">Boletim da ${esc(d.sigla)}</button></span></div>
@@ -2935,11 +2935,11 @@ function viewPainel(id){
   return `
   <div class="head"><div><div class="eyebrow">Visão da ${u.tipo==='diretoria'?'diretoria':esc(u.sigla)}</div><h1>${esc(u.sigla)}: como estão as entregas</h1>
     <p>Situação das ${plural} em um só lugar. Clique em uma delas para abrir documentos, painéis, a esteira de entregas e o guia de como fazemos.</p></div>
-    <span class="toolbar">${ehDiretora()?`<button class="btn primary" data-act="planner" data-v="">Nova demanda</button>`:''}<button class="btn" data-act="boletim" data-v="${id}">Boletim</button>${exportBtns(id)}</span></div>
-  ${tiles(resumo(todas))}
-  <div class="grid3">${fs.map(f=>{
+    <span class="toolbar">${ehDiretora() && !NUVEM.verComo?'<button class="btn ghost" data-act="tour-tela" data-v="dir" title="Um passeio só por esta tela">Passeio desta tela</button>':''}${ehDiretora()?`<button class="btn primary" data-act="planner" data-v="">Nova demanda</button>`:''}<button class="btn" data-act="boletim" data-v="${id}">Boletim</button>${exportBtns(id)}</span></div>
+  <div data-tour="numeros">${tiles(resumo(todas))}</div>
+  <div class="grid3" data-tour="coords">${fs.map(f=>{
     const l=entregasDe(f.id), r=resumo(l), aten=l.filter(pedeAtencao).length;
-    const prox=l.filter(e=>e.status!=='concluida' && e.prazo).sort((a,b)=>a.prazo.localeCompare(b.prazo))[0];
+    const prox=l.filter(e=>e.status!=='concluida' && e.prazo).sort((a,b)=>(a.prazo||'').localeCompare(b.prazo||''))[0];
     return `<a class="coord-card" href="#${f.id}" style="--cc:${corDe(f.id)}"><div class="sig">${esc(f.sigla)}</div>${f.nome?`<div class="nm">${esc(f.nome)}</div>`:''}
       ${stackBar(l)}
       <div class="kv"><span>Em curso</span><b class="num">${r.curso}</b></div>
@@ -2948,14 +2948,14 @@ function viewPainel(id){
       <div class="kv"><span>Pessoas</span><b class="num">${pessoasDe(f.id).length}</b></div></a>`}).join('')}</div>
   ${legenda()}
   <div class="grid2">
-    <section class="panel"><div class="panel-h"><h2>Pede atenção</h2><span>Atrasadas, com impedimento, prioridades da diretoria e prazos da semana</span></div>
+    <section class="panel" data-tour="atencao"><div class="panel-h"><h2>Pede atenção</h2><span>Atrasadas, com impedimento, prioridades da diretoria e prazos da semana</span></div>
       <div class="rows">${at.length?at.map(e=>linhaEntrega(e,true)).join(''):'<p class="note">Nada pendente de atenção.</p>'}</div></section>
-    <section class="panel"><div class="panel-h"><h2>Últimas atualizações</h2></div>${feed(todas)}</section>
+    <section class="panel" data-tour="feed"><div class="panel-h"><h2>Últimas atualizações</h2></div>${feed(todas)}</section>
   </div>
   ${ehDiretora() && id===raizVisivel() ? painelPlanner() + painelSyncPlanner() : ''}
   ${ehDiretora() && id===minhaDiretoria() ? painelEncaminhar(id) : ''}
   ${(()=>{ const prop = ehDiretora() && id===minhaDiretoria() ? DB.entregas.filter(e=>atribuidosDe(e.id).length && !sim(e.fica_aqui)) : DB.entregas.filter(e=>e.unidade_id===id && e.status!=='concluida').sort(ordenarAtencao); return prop.length ? `<section class="panel"><div class="panel-h"><h2>Demandas da própria ${u.tipo==='superintendencia'?'superintendência':'diretoria'}</h2><span class="num">${prop.length} em aberto · sem coordenação definida</span></div><div class="rows rows-2col">${prop.map(e=>linhaEntrega(e,false)).join('')}</div></section>` : ''; })()}
-  ${(()=>{const pl=todas.filter(e=>e.origem&&!['portal','planner'].includes(e.origem)).sort(ordenarAtencao); return pl.length||ehDiretora()?`<section class="panel"><div class="panel-h"><h2>Demandas que chegaram por WhatsApp ou outros canais</h2><span>Abra uma demanda para copiar o resumo e responder a quem pediu</span></div>
+  ${(()=>{const pl=todas.filter(e=>e.origem&&!['portal','planner'].includes(e.origem)).sort(ordenarAtencao); return pl.length||ehDiretora()?`<section class="panel" data-tour="externas"><div class="panel-h"><h2>Demandas que chegaram por WhatsApp ou outros canais</h2><span>Abra uma demanda para copiar o resumo e responder a quem pediu</span></div>
     <div class="rows">${pl.length?pl.map(e=>linhaEntrega(e,true)).join(''):'<p class="note">Nenhuma demanda externa ainda.</p>'}</div></section>`:''})()}`;
 }
 
@@ -2968,7 +2968,7 @@ function viewFolha(id){
   return `<div style="--cc:${corDe(id)};display:flex;flex-direction:column;gap:20px">
     <div class="head"><div><div class="eyebrow"><span class="dot" style="background:${corDe(id)}"></span>${u.tipo==='coordenacao'?'Coordenação':esc(u.tipo)}</div>
       <h1>${esc(u.sigla)}</h1>${u.nome||u.responsavel?`<p>${esc(u.nome)}${u.nome&&u.responsavel?' · ':''}${u.responsavel?'Responsável: '+esc(u.responsavel):''}</p>`:''}</div>
-      <span class="toolbar acoes-topo">${podeGerir(id)?`<button class="btn primary" data-act="nova" data-v="${id}">Nova entrega</button>`:''}${ehDiretora()?`<button class="btn" data-act="planner" data-v="${id}">Nova demanda</button>`:''}<button class="btn" data-act="boletim" data-v="${id}">Boletim</button>${exportBtns(id)}</span></div>
+      <span class="toolbar acoes-topo">${ehAdmin()||NUVEM.verComo?'':`<button class="btn ghost" data-act="tour-tela" data-v="coord" title="Um passeio só por esta tela">Passeio desta tela</button>`}${podeGerir(id)?`<button class="btn primary" data-act="nova" data-v="${id}">Nova entrega</button>`:''}${ehDiretora()?`<button class="btn" data-act="planner" data-v="${id}">Nova demanda</button>`:''}<button class="btn" data-act="boletim" data-v="${id}">Boletim</button>${exportBtns(id)}</span></div>
     <div class="tabs" role="tablist">${tabs.map(([k,n])=>`<button role="tab" data-act="tab" data-v="${k}" aria-selected="${UI.tab===k && !UI.pasta}">${n}</button>`).join('')}</div>
     ${corpo}</div>`;
 }
@@ -3002,7 +3002,7 @@ function viewEsteira(id){
       ${naSir?`<label class="chk"><input type="checkbox" data-act="so-minhas-sir" ${UI.soMinhasSir!==false?'checked':''}> Da SIR, só as atribuídas a mim${UI.soMinhasSir!==false && tot>l.length?` <span class="note">(${tot-l.length} escondida${tot-l.length>1?'s':''})</span>`:''}</label>`:''}
       ${algum?'<button class="btn small" data-act="limpar-filtros">Limpar filtros</button>':''}</div>
       <div class="legend legenda-esteira"><span><i style="background:var(--crit)"></i>Alta</span><span><i style="background:var(--warn)"></i>Média</span><span><i style="background:#9aa8ae"></i>Baixa</span><span><span class="star">★</span> Prioridade da diretoria</span></div>
-    <div class="board" style="${colunas.length===1?'grid-template-columns:minmax(260px,520px)':''}">${colunas.map(s=>{const col=l.filter(e=>e.status===s.id).sort((a,b)=>a.prazo.localeCompare(b.prazo)); return `
+    <div class="board" style="${colunas.length===1?'grid-template-columns:minmax(260px,520px)':''}">${colunas.map(s=>{const col=l.filter(e=>e.status===s.id).sort((a,b)=>(a.prazo||'').localeCompare(b.prazo||'')); return `
       <section class="col" aria-label="${esc(s.nome)}"><div class="col-h"><h3><i class="dot s-${s.id}"></i>${esc(s.nome)}</h3><span class="n num">${col.length}</span></div>
       ${col.length?col.map(cardEntrega).join(''):'<div class="empty-col">Nenhuma entrega</div>'}</section>`}).join('')}</div>
     <p class="note">${podeGerir(id)?'Clique em uma entrega para atualizar, trocar responsáveis ou registrar andamento.':'Aqui aparecem só as entregas em que você está atribuído(a). Clique em uma para atualizar o andamento e comentar.'}</p>`;
@@ -4036,7 +4036,7 @@ function abrirLink(url){ const a = document.createElement('a'); a.href = url; a.
 /* O que entra no dia da pessoa */
 function diaDe(u, dia){
   const amanha = ICS.mais(dia, 1);
-  const prazos = DB.entregas.filter(e=>e.status!=='concluida' && e.prazo && e.prazo<=amanha && atribuidosDe(e.id).includes(u.id)).sort((a,b)=>a.prazo.localeCompare(b.prazo));
+  const prazos = DB.entregas.filter(e=>e.status!=='concluida' && e.prazo && e.prazo<=amanha && atribuidosDe(e.id).includes(u.id)).sort((a,b)=>(a.prazo||'').localeCompare(b.prazo||''));
   const avisos = DB.notificacoes.filter(n=>n.usuario_id===u.id && !sim(n.lida)).length;
   return {agenda:compromissosDe(u.id, dia), prazos, avisos, amanha};
 }
@@ -4488,7 +4488,7 @@ function viewPauta(){
   const encs = [...new Set(ab.flatMap(e=>String(e.encaminhamento||'').split(',').map(x=>x.trim()).filter(Boolean)))].sort();
   return `<div class="head"><div><div class="eyebrow">${ehSuper()?'Superintendência · reunião de segunda':'Reunião de despacho'}</div><h1>Planner da ${esc(sg)}</h1>
       <p>Todas as ${ab.length} demandas abertas${ehSuper()?' das diretorias':''}, com as cores do painel. Escreva ou fale a atualização de cada uma durante a reunião. ${modoPlanner()==='auto'?`Ela vai sozinha para as Notas do card no Planner como "[${esc(sg)} ${fmt(UI.reuniao)}]".`:'Ela fica no portal; você revisa em "Para o Planner" antes de ir para o card.'}</p></div>
-    <div class="toolbar">${ehSuper()?'<button class="btn" data-act="pl-exportar">Trazer do Planner (Excel)</button><button class="btn" data-act="ac-abrir">Atualizações do chat</button>':''}<label class="field pz-data" for="pz-reuniao">Data da reunião<input type="date" id="pz-reuniao" data-act="pz-reuniao" value="${UI.reuniao}"></label></div></div>
+    <div class="toolbar">${ehSuper()?'<button class="btn" data-act="pl-exportar">Trazer do Planner (Excel)</button><button class="btn" data-act="ac-abrir">Atualizações do chat</button>':''}<label class="field pz-data" for="pz-reuniao">Data da reunião<input type="date" id="pz-reuniao" data-act="pz-reuniao" value="${UI.reuniao}"></label>${ehAdmin()||NUVEM.verComo?'':'<button class="btn ghost" data-act="tour-tela" data-v="planner" title="Um passeio só por esta tela">Passeio desta tela</button>'}</div></div>
   <div class="pz-acoes">
 
     <button class="btn" data-act="pz-excel">Baixar Painel em Excel</button>
@@ -7571,6 +7571,55 @@ function passosTour(){
   L.push({alvo:'.side a[href="#manual"]', t:'Manual do portal', x:'O passo a passo de tudo. Se quiser rever este passeio, ele também está lá.'});
   return L.filter(x=>!x.alvo || visivelTour(x.alvo));
 }
+/* Passeios de tela: Planner e coordenação (pastas, esteira e o resto). Aparecem na primeira vez que a
+   pessoa abre a tela, depois do passeio geral; o botão "Passeio desta tela" repete quando quiser. */
+function passosTourTela(chave){
+  const eu = EU(), p = eu.papel, sup = p==='superintendente';
+  if(chave==='planner'){
+    const nome = sup ? 'Planner da SIR' : p==='diretora' ? 'Planner da diretoria' : 'Planner da coordenação';
+    return [{alvo:null, t:nome, x:'Os cards do Planner do subsecretário, no portal: o que chegou, o que mudou e o que cada equipe registrou. Este passeio mostra cada parte da tela.'},
+      {alvo:'[data-act="pl-exportar"]', t:'Trazer do Planner', x:'No Planner: <b>…</b> ao lado do nome do plano › <b>Exportar plano para o Excel</b>. Suba o arquivo aqui: entram os cards novos e as mudanças (título, prazo, responsáveis, checklist, rótulos).'},
+      {alvo:'[data-act="ac-abrir"]', t:'Atualizações do chat', x:'O chat dos cards não vem no Excel. Copie o prompt, cole no Claude do Chrome com o Planner aberto e cole aqui o que ele devolver: as conversas e os anexos entram em cada card.'},
+      {alvo:'#view .nv-faixa', t:'Novidades', x:'Quantos cards mudaram desde a sua última leitura e desde a sua última entrada. Card não lido tem a borda roxa; ao abrir, fica lido. Quer voltar a ele depois? <b>Marcar como não lido</b>, dentro do card.'},
+      {alvo:'#view [data-act="pk-vista"][data-v="quadro"]', t:'Jeitos de ver', x:'<b>Pauta</b> para a reunião, <b>Grade</b> em tabela, <b>Quadro</b> por bucket (como no Planner), <b>Calendário</b> pelos prazos e <b>Gráficos</b> com o resumo.'},
+      {alvo:'#view select[data-k="fCor"]', t:'Cores', x:'<b>Verde</b>: chegou na última semana. <b>Vermelho</b>: atrasado ou parado há mais de 14 dias. <b>Amarelo</b>: o subsecretário falou por último; a SIR precisa responder. <b>Azul</b>: a SIR respondeu e aguarda a chefia.'},
+      {alvo:'#view select[data-k="fNov"]', t:'Filtros', x:'Filtre por novidades, prazo, bucket, rótulo, prioridade, progresso, pessoa e cor. Dá para combinar. O que você escolhe vale até sair da tela.'},
+      {alvo:'#view [data-act="pk-raia-todas"][data-v="1"]', t:'Buckets', x:'Os cards ficam agrupados por diretoria e bucket. Abra ou feche todos de uma vez, ou mostre em linhas ou em colunas.'},
+      {alvo:visivelTour('#view .pk-card') ? '#view .pk-card' : '#view [data-act="pk-raia"]', t:'O card', x:'Abra um bucket e clique no card: responsáveis, rótulos, notas, checklist, anexos e comentários. É ali que se registra a atualização (escrevendo ou pelo microfone) e que se abre a ficha completa.'},
+      {alvo:'#view [data-act="reu-iniciar"]', t:'Modo reunião', x:'Na reunião: marque quem participa, passe card a card e fale. O portal transcreve, separa por card e monta a ata para revisar.'},
+      {alvo:'#pz-reuniao', t:'Data da reunião', x:'As atualizações registradas aqui ficam com a data da reunião. Troque a data para ver ou registrar outra reunião.'},
+      {alvo:'#view [data-act="pz-prompt"]', t:'Lançar no Planner', x:'Só a superintendência atualiza o Planner. Depois de revisar, copie o prompt e cole no Claude do Chrome: ele escreve cada linha no chat do card certo.'},
+      {alvo:'#view [data-act="reu-atas"]', t:'Atas', x:'As atas das reuniões feitas no portal. Quem registrou pode corrigir.'},
+      {alvo:'#view [data-act="pz-excel"]', t:'Painel em Excel', x:'Baixa o painel no formato da planilha de sempre: resumo por coordenação, pauta, movimento da semana e histórico.'},
+      {alvo:'[data-act="tour-tela"][data-v="planner"]', t:'Quando quiser', x:'Este botão repete o passeio desta tela. No Manual estão os passos com mais detalhe.'}];
+  }
+  if(chave==='dir'){
+    const d = U(minhaDiretoria()), sd = d ? d.sigla : 'diretoria';
+    return [{alvo:null, t:`A diretoria · ${sd}`, x:'A visão da diretoria: como estão as coordenações, o que pede atenção e o que chega para distribuir. Daqui você entra em cada coordenação.'},
+      {alvo:'#view [data-tour="numeros"]', t:'Os números', x:'Entregas em curso, atrasadas, em validação e concluídas, somando todas as coordenações da diretoria.'},
+      {alvo:'#view [data-tour="coords"]', t:'As coordenações', x:'Um cartão por coordenação: em curso, o que pede atenção, o próximo prazo e quantas pessoas. Clique para abrir a coordenação, com a esteira, as pastas e a equipe.'},
+      {alvo:'#view [data-tour="atencao"]', t:'Pede atenção', x:'Atrasadas, com impedimento, prioridades da diretoria e prazos da semana, de todas as coordenações. Clique numa para abrir.'},
+      {alvo:'#view [data-tour="feed"]', t:'Últimas atualizações', x:'O que as equipes registraram por último.'},
+      {alvo:'#view [data-tour="encaminhar"]', t:'Para encaminhar', x:'Card do Planner que caiu no bucket da diretoria sem ninguém marcado, ou que a SIR mandou: escolha a coordenação e ele vai para lá.'},
+      {alvo:'#view [data-tour="externas"]', t:'Demandas de outros canais', x:'O que chegou por WhatsApp, e-mail ou outro canal. Cole a mensagem em <b>Nova demanda</b> e o portal sugere a coordenação e a pessoa.'},
+      {alvo:'#view [data-act="planner"]', t:'Nova demanda', x:'Registre uma demanda que chegou (cole a mensagem ou um print) e mande para a coordenação certa.'},
+      {alvo:'#view [data-act="boletim"]', t:'Boletim', x:'Um resumo pronto da diretoria para imprimir ou mandar. Os botões ao lado baixam em Excel e em Word.'},
+      {alvo:'.side a[href="#pauta"]', t:'Planner', x:'Os cards do Planner da diretoria, com cores, filtros e novidades. Ele tem o próprio passeio.'},
+      {alvo:'[data-act="tour-tela"][data-v="dir"]', t:'Quando quiser', x:'Este botão repete o passeio desta tela. No Manual estão os passos com mais detalhe.'}];
+  }
+  const un = U(eu.unidade_id), sig = un && un.tipo==='coordenacao' ? un.sigla : 'coordenação', ger = ['coordenador','diretora','superintendente'].includes(p);
+  return [{alvo:null, t:`A coordenação${un && un.tipo==='coordenacao' ? ' · '+sig : ''}`, x:'Tudo da coordenação num lugar: as entregas, as pastas com os documentos, como as atividades são feitas, os contatos e a equipe. Cada coordenação vê só o que é seu.'},
+    {alvo:'#view [data-act="tab"][data-v="geral"]', t:'Visão geral', x:'O resumo: o que pede atenção (atrasado, com impedimento, prazo da semana), as pastas e as últimas atualizações.'},
+    {alvo:'#view [data-act="tab"][data-v="esteira"]', t:'Esteira de entregas', x:ger ? 'As entregas em colunas por situação: não iniciada, em andamento, em validação e concluída. Filtre por pasta, status e prioridade. Clique numa entrega para atualizar, trocar responsáveis ou registrar o andamento.' : 'As entregas em que você está, em colunas por situação. Clique numa para registrar o andamento, comentar (dá para marcar alguém com @) e mudar o status.'},
+    {alvo:'#view [data-act="tab"][data-v="pastas"]', t:'Pastas e documentos', x:'As pastas por tema, com os documentos de cada uma: link, arquivo anexado ou o que ainda falta. Para um plano de investimento novo, use o modelo: a pasta já vem com os documentos padrão.'},
+    {alvo:'#view [data-act="tab"][data-v="como"]', t:'Como fazemos', x:'Como cada atividade é feita, passo a passo. Explique falando ou escrevendo e o portal monta as etapas. Serve para quem chega e para ninguém depender de uma pessoa só.'},
+    {alvo:'#view [data-act="tab"][data-v="contatos"]', t:'Contatos', x:'Com quem cada assunto se resolve: área técnica, regionais, parceiros. Escreva como a pessoa pode ajudar.'},
+    {alvo:'#view [data-act="tab"][data-v="equipe"]', t:'Equipe', x:'Quem está na coordenação e quantas entregas cada pessoa tem.'},
+    {alvo:'#view [data-act="nova"]', t:'Nova entrega', x:'Crie uma entrega: o que foi pedido, a pasta, o prazo, a prioridade e quem faz. A pessoa recebe o aviso no sininho.'},
+    {alvo:'#view [data-act="boletim"]', t:'Boletim', x:'Um resumo pronto da coordenação para imprimir ou mandar: o que andou, o que está atrasado e o que vem.'},
+    {alvo:'[data-act="tour-tela"][data-v="coord"]', t:'Quando quiser', x:'Este botão repete o passeio desta tela. No Manual estão os passos com mais detalhe.'}];
+}
+const telaDoTour = ()=>{ const h = location.hash.replace('#',''); if(h==='pauta' && podePauta()) return 'planner'; const u = U(h); if(u && u.tipo==='diretoria' && ehDiretora() && document.querySelector('#view [data-tour="coords"]')) return 'dir'; return u && u.tipo==='coordenacao' && document.querySelector('#view .tabs [data-act="tab"]') ? 'coord' : ''; };
 const visivelTour = (sel)=>{ const e = document.querySelector(sel); if(!e) return false; const r = e.getBoundingClientRect(); return r.width>0 && r.height>0 && getComputedStyle(e).visibility!=='hidden'; };
 function talvezTour(){
   if(TOUR.on && TOUR.uid!==EU()?.id) TOUR.on = false;
@@ -7579,11 +7628,13 @@ function talvezTour(){
   try{ if(sessionStorage.getItem('portal-sem-tour')) return; }catch(e){}
   if(ehAdmin() || NUVEM.verComo || !EU() || !document.querySelector('.side')) return;
   if(document.body.classList.contains('sem-sessao') || $('#tela-login') || $('#layer .modal')) return;
-  const v = meuVisto(); if(v.tour) return;
+  const v = meuVisto();
+  if(v.tour){ const k = telaDoTour(); if(!k || (v.tours||{})[k]) return;
+    clearTimeout(TOUR.t); TOUR.t = setTimeout(()=>{ if(!TOUR.on && EU() && !$('#tela-login') && !$('#layer .modal') && telaDoTour()===k && !(meuVisto().tours||{})[k]) iniciarTour(k); }, 900); return; }
   clearTimeout(TOUR.t); TOUR.t = setTimeout(()=>{ if(!TOUR.on && EU() && !ehAdmin() && !document.body.classList.contains('sem-sessao') && !$('#tela-login') && !meuVisto().tour && !$('#layer .modal')) iniciarTour(); }, 900);
 }
-function iniciarTour(){
-  TOUR.passos = passosTour(); TOUR.i = 0; TOUR.on = true; TOUR.uid = EU().id;
+function iniciarTour(chave){
+  TOUR.chave = chave || ''; TOUR.passos = chave ? passosTourTela(chave).filter(x=>!x.alvo || visivelTour(x.alvo)) : passosTour(); TOUR.i = 0; TOUR.on = true; TOUR.uid = EU().id;
   let el = $('#tour'); if(!el){ el = document.createElement('div'); el.id = 'tour'; document.body.appendChild(el); }
   mostrarPassoTour();
 }
@@ -7598,7 +7649,7 @@ function mostrarPassoTour(){
       <div class="tour-cab"><span class="tour-num">${TOUR.i+1} de ${TOUR.passos.length}</span><button class="tour-x" data-act="tour-fim" aria-label="Fechar o passeio">×</button></div>
       <h3 id="tour-t">${esc(P.t)}</h3><p>${P.x}</p>
       <div class="tour-pontos" aria-hidden="true">${TOUR.passos.map((_,k)=>`<span class="${k===TOUR.i?'on':''}"></span>`).join('')}</div>
-      <div class="tour-acoes">${TOUR.i?'<button class="btn small" data-act="tour-volta">Voltar</button>':'<button class="btn small" data-act="tour-fim">Pular</button>'}<button class="btn small primary" data-act="tour-prox">${ult?'Começar a usar':'Próximo'}</button></div></div>`;
+      <div class="tour-acoes">${TOUR.i?'<button class="btn small" data-act="tour-volta">Voltar</button>':'<button class="btn small" data-act="tour-fim">Pular</button>'}<button class="btn small primary" data-act="tour-prox">${ult?(TOUR.chave?'Entendi':'Começar a usar'):'Próximo'}</button></div></div>`;
   const b = el.querySelector('.tour-balao');
   if(r){ const bw = b.offsetWidth, bh = b.offsetHeight, W = innerWidth, H = innerHeight, m = 14;
     let left, top;
@@ -7610,7 +7661,9 @@ function mostrarPassoTour(){
 }
 function fimTour(){
   TOUR.on = false; $('#tour')?.remove();
-  const v = meuVisto(); if(!v.tour){ v.tour = agoraStr(); salvar(); }
+  const v = meuVisto();
+  if(TOUR.chave){ v.tours = v.tours || {}; if(!v.tours[TOUR.chave]){ v.tours[TOUR.chave] = agoraStr(); salvar(); } }
+  else if(!v.tour){ v.tour = agoraStr(); salvar(); }
 }
 document.addEventListener('keydown', (ev)=>{ if(!TOUR.on) return;
   if(ev.key==='Escape'){ ev.preventDefault(); fimTour(); }
@@ -7734,7 +7787,12 @@ document.addEventListener('click', (ev)=>{
   if(a==='tour-prox'){ TOUR.i++; mostrarPassoTour(); return; }
   if(a==='tour-volta'){ if(TOUR.i) TOUR.i--; mostrarPassoTour(); return; }
   if(a==='tour-fim'){ fimTour(); return; }
-  if(a==='tour-rever'){ location.hash = ''; setTimeout(iniciarTour, 300); return; }
+  if(a==='tour-rever'){ if(v==='planner'){ location.hash = 'pauta'; setTimeout(()=>iniciarTour('planner'), 600); }
+    else if(v==='coord'){ const u = U(EU().unidade_id), alvo = u && u.tipo==='coordenacao' ? u.id : [...document.querySelectorAll('.side a[href^="#"]')].map(x=>x.getAttribute('href').slice(1)).find(h=>U(h)?.tipo==='coordenacao');
+      if(alvo){ UI.tab = 'geral'; UI.pasta = null; location.hash = alvo; setTimeout(()=>iniciarTour('coord'), 600); } }
+    else if(v==='dir'){ location.hash = minhaDiretoria(); setTimeout(()=>iniciarTour('dir'), 600); }
+    else { location.hash = ''; setTimeout(iniciarTour, 300); } return; }
+  if(a==='tour-tela'){ UI.pasta = null; if(v==='coord' && UI.tab!=='geral'){ UI.tab = 'geral'; render(); } setTimeout(()=>iniciarTour(v), 150); return; }
   if(a==='as-manual'){ location.hash = '#manual'; return; }
   if(a==='as-agenda'){ location.hash = '#contatos-subr'; return; }
   if(a==='as-pasta'){ const pa = P(v); if(!pa) return; UI.pasta = v; UI.tab = 'pastas'; location.hash = '#'+pa.unidade_id; render(); window.scrollTo(0,0); return; }
