@@ -1674,6 +1674,9 @@ async function iniciarNuvem(){
   }catch(e){ telaLogin('erro', 'Não foi possível carregar o login. Confira a internet e tente de novo.'); return; }
   firebase.initializeApp(CONFIG.firebase);
   NUVEM.auth = firebase.auth(); NUVEM.fs = firebase.firestore(); window.firebaseAuth = NUVEM.auth;
+  /* redes (VPN, proxy, wifi de casa) que bloqueiam o canal em tempo real deixavam o portal girando para sempre:
+     o Firestore passa a testar e, se preciso, usar a conexão comum (long polling) */
+  try{ NUVEM.fs.settings({experimentalAutoDetectLongPolling:true, merge:true}); }catch(e){ console.warn(e); }
   if(CONFIG.firebaseEmulador){ NUVEM.auth.useEmulator('http://127.0.0.1:9099'); NUVEM.fs.useEmulator('127.0.0.1', 8089); }
   NUVEM.auth.languageCode = 'pt-BR';
   /* links dos e-mails do Firebase (confirmar e-mail, criar nova senha) abrem aqui, no visual do portal */
@@ -1746,7 +1749,9 @@ async function abrirNuvem(eu){
 /* Um ouvinte do Firestore: consulta ou documento. Cada um guarda o que trouxe em NUVEM.mapas[chave]. */
 function ouvir(c, ref, chave){
   let primeira = true, ok; const pronto = new Promise(r=>{ ok = r; });
-  const off = ref.onSnapshot((snap)=>{
+  const off = ref.onSnapshot((snap)=>{ try{
+    /* coleções só de leitura (ex.: envios_whatsapp) não estão em COLS_NUVEM: sem isto o primeiro documento travava a abertura */
+    if(!NUVEM.snap[c]) NUVEM.snap[c] = new Map();
     const mm = new Map();
     if(typeof snap.forEach==='function') snap.forEach(d=>{ const x = d.data(); if(c==='entregas' && x.descartada==='SIM') return; mm.set(d.id, {id:d.id, ...x}); });
     else if(snap.exists && !(c==='entregas' && snap.data().descartada==='SIM')) mm.set(snap.id, {id:snap.id, ...snap.data()});
@@ -1757,7 +1762,10 @@ function ouvir(c, ref, chave){
     const saiu = [...velho.keys()].filter(id=>!mm.has(id) && !Object.entries(NUVEM.mapas).some(([k,x])=>k.split('|')[0]===c && x.has(id)) && !(NUVEM.pend[c]||new Set()).has(id));
     remontar(c);
     saiu.forEach(id=>{ DB[c] = DB[c].filter(d=>d.id!==id); NUVEM.snap[c].delete(id); });
-    if(primeira){ primeira = false; ok(); } else { agendarRender(); if(c==='atribuicoes' && NUVEM.pronto) seguirMinhas(); }
+    if(!primeira){ agendarRender(); if(c==='atribuicoes' && NUVEM.pronto) seguirMinhas(); }
+  }catch(err){ console.error('Falha ao ler', c, err); }
+    /* a abertura nunca fica esperando por um erro de leitura */
+    if(primeira){ primeira = false; ok(); }
   }, (e)=>{
     /* perdeu o acesso (ex.: a pessoa foi tirada da tarefa): o que vinha daqui sai da tela */
     if(!/^\w+\|m:/.test(chave) || primeira) console.warn('Sem acesso a', c, e.code||e);
@@ -1843,6 +1851,8 @@ function telaLogin(modo, msg, extra){
       <div class="lg-links"><button class="lg-link" data-act="lg-manual">Manual do portal</button><button class="lg-link" data-act="lg-modo" data-v="ajuda">Ajuda e suporte</button></div></aside>`;
   const abas = ['entrar','pedir'].includes(modo) ? `<div class="lg-abas" role="tablist"><button role="tab" aria-selected="${modo==='entrar'}" data-act="lg-modo" data-v="entrar">Entrar</button><button role="tab" aria-selected="${modo==='pedir'}" data-act="lg-modo" data-v="pedir">Pedir acesso</button></div>` : '';
   let corpo = '';
+  clearTimeout(NUVEM.vigia);
+  if(modo==='carregando') NUVEM.vigia = setTimeout(()=>{ if($('#tela-login .lg-gira')) telaLogin('erro', 'O portal demorou demais para abrir. Pode ser a sua conexão ou uma rede (VPN, proxy) que bloqueia o serviço. Tente de novo; se continuar, troque de rede ou fale com o suporte.'); }, 30000);
   if(modo==='carregando') corpo = `<div class="lg-centro" role="status"><span class="lg-gira" aria-hidden="true"></span><p>Abrindo o portal…</p><p class="note lg-demora" hidden>Carregando as entregas, pastas e contatos. No primeiro acesso pode levar alguns segundos.</p></div>`;
   else if(modo==='erro') corpo = `<div class="lg-centro"><h2>Algo deu errado</h2><p>${esc(msg||'')}</p><button class="btn primary" data-act="lg-recarregar">Tentar de novo</button></div>`;
   else if(modo==='entrar') corpo = `<form class="lg-form" data-form="lg-entrar" novalidate>
