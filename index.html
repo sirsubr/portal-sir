@@ -973,6 +973,8 @@ button.doc-item:hover{background:color-mix(in srgb,var(--accent-soft) 35%,transp
 .nc-gr-lista{background:var(--surface);border-radius:12px;padding:4px 14px;border:1px solid var(--line)}
 .nc-gr-dentro{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;align-items:start}
 .nc-card .ag-fones > *{white-space:nowrap}
+.adm-hist summary{cursor:pointer;font-size:13px;color:var(--muted);margin:2px 0 6px}
+.adm-hist[open] summary{margin-bottom:4px}
 .ag-reg-h .nc-ren{margin-left:auto;flex:none}
 .nc-gr-h h2 .nc-ren{vertical-align:middle;margin-left:8px}
 .nc-card .ag-reg-h{min-height:2.7em;align-items:flex-start}
@@ -2648,7 +2650,9 @@ async function salvarLimitesIA(f, fd){
 }
 function viewAdmin(){
   const pl = DB.entregas.filter(e=>e.planner_id && !/^(exemplo|simulado)/.test(e.planner_id)), plEx = DB.entregas.filter(e=>/^(exemplo|simulado)/.test(e.planner_id||''));
-  const ultPl = pl.map(e=>e.planner_sync_em||'').filter(Boolean).sort().pop();
+  const cgAp = (DB.cargas||[]).filter(c=>c.status==='aplicada' && ['planner','chat','painel'].includes(c.tipo));
+  const ultPl = pl.map(e=>e.planner_sync_em||'').filter(Boolean).sort().pop() || cgAp.map(c=>c.aplicada_em||c.criado_em||'').sort().pop();
+  const nBk = DB.unidades.filter(u=>ativo(u) && u.planner_bucket).length, admPl = ehAdmin() && NUVEM.on;
   const rot = DB.rotulos||[], rotOk = rot.filter(x=>x.cat).length;
   const semBucket = pl.filter(e=>!e.unidade_id || e.unidade_id===CONFIG.raiz && !/geral|call/i.test(e.planner_bucket||'')).length;
   const ag = agSubr(), agEx = ag.some(c=>c.fonte==='exemplo'), agAt = [...new Set(ag.map(c=>c.atualizado).filter(Boolean))].sort().pop();
@@ -2669,10 +2673,12 @@ function viewAdmin(){
   ${blocoPedidosAdm()}
   ${NUVEM.on?'':`<p class="note adm-ver-login">Protótipo: <button class="lg-link" data-act="lg-sair">ver a tela de entrada</button> e testar um pedido de acesso.</p>`}
   <div class="bk-cards adm-grid">
-    <section class="panel"><div class="panel-h"><h2>Planner e Painel SIR</h2><span class="pill ${pl.length?'ok':'muted'}">${pl.length?'Ligado':'Sem carga'}</span></div>
-      <div class="bk-conta">${num(pl.length,'Cards ligados')}${num(rotOk+'/'+rot.length,'Rótulos mapeados')}${num(plEx.length,'De exemplo')}</div>
+    <section class="panel"><div class="panel-h"><h2>Planner e Painel SIR</h2><span class="pill ${pl.length||cgAp.length?'ok':'muted'}">${pl.length||cgAp.length?'Ligado':'Sem carga'}</span></div>
+      <div class="bk-conta">${admPl ? num(nBk,'Buckets ligados')+num(rotOk+'/'+rot.length,'Rótulos mapeados')+num(cgAp.length,'Cargas aplicadas') : num(pl.length,'Cards ligados')+num(rotOk+'/'+rot.length,'Rótulos mapeados')+num(plEx.length,'De exemplo')}</div>
       <p class="note">${ultPl?`Última sincronização: ${esc(ultPl)}.`:'Ainda sem sincronização real.'}${semBucket?` ${semBucket} card${semBucket>1?'s':''} sem coordenação pelo bucket.`:''}</p>
-      ${(()=>{ const l = (DB.cargas||[]).slice().sort((a,b)=>b.criado_em.localeCompare(a.criado_em)).slice(0,4); return l.length?`<ul class="adm-cargas">${l.map(c=>`<li><span class="pill ${c.status==='aplicada'?'ok':c.status==='erro'?'crit':'muted'}">${c.status==='aplicada'?'Aplicada':c.status==='erro'?'Erro':'Na fila'}</span> ${({painel:'Painel SIR', comentarios:'Comentários', chat:'Chat do Planner', planner:'Exportação do Planner'})[c.tipo]||c.tipo} · ${esc(c.criado_em)}${c.resultado?` · ${Object.entries(c.resultado).filter(([k,v])=>v).map(([k,v])=>`${v} ${({novas:'novas',atualizadas:'atualizadas',falas:'falas da SIR',nao_achadas:'não achadas',mensagens:'mensagens',anexos:'anexos',repetidas:'já estavam',cards:'cards'})[k]||k}`).join(', ')}`:''}</li>`).join('')}</ul>`:''; })()}
+      ${(()=>{ const todas = (DB.cargas||[]).slice().sort((a,b)=>b.criado_em.localeCompare(a.criado_em)), it = (c)=>`<li><span class="pill ${c.status==='aplicada'?'ok':c.status==='erro'?'crit':'muted'}">${c.status==='aplicada'?'Aplicada':c.status==='erro'?'Erro':'Na fila'}</span> ${({painel:'Painel SIR', comentarios:'Comentários', chat:'Chat do Planner', planner:'Exportação do Planner'})[c.tipo]||c.tipo} · ${esc(c.criado_em)}${c.resultado?` · ${Object.entries(c.resultado).filter(([k,v])=>v).map(([k,v])=>`${v} ${({novas:'novas',atualizadas:'atualizadas',falas:'falas da SIR',nao_achadas:'não achadas',mensagens:'mensagens',anexos:'anexos',repetidas:'já estavam',cards:'cards',movidos:'mudaram de bucket'})[k]||k}`).join(', ')}`:''}${c.status==='pendente'?' <span class="note">· o robô aplica em até 10 minutos</span>':''}</li>`;
+        if(!todas.length) return ''; const cab = todas.slice(0,2), resto = todas.slice(2,40);
+        return `<ul class="adm-cargas">${cab.map(it).join('')}</ul>${resto.length?`<details class="adm-hist"><summary>Histórico de cargas (${resto.length} mais antiga${resto.length>1?'s':''})</summary><ul class="adm-cargas">${resto.map(it).join('')}</ul></details>`:''}`; })()}
       <p class="note">Não precisa da planilha para começar: o Planner traz as atividades do plano e cada nível encaminha para o seguinte. A carga do Painel é opcional, para trazer o histórico ou corrigir.</p>
       <div class="toolbar"><button class="btn primary" data-act="pl-exportar">Trazer do Planner (Excel)</button><button class="btn" data-act="pz-importar">Importar Painel SIR</button><button class="btn" data-act="ac-abrir">Atualizações do chat</button><button class="btn" data-act="pk-rotulos">Rótulos</button><button class="btn" data-act="pl-buckets">Buckets</button></div></section>
     <section class="panel"><div class="panel-h"><h2>Contatos da SUBR</h2><span class="pill ${agEx?'muted':'ok'}">${agEx?'Exemplo':'Reais'}</span></div>
