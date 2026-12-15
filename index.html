@@ -3879,7 +3879,7 @@ function salvarContatos(){
    Assistente misto: o que ele sabe responder sozinho (respostaLocal) não sai do
    portal; só o resto vai para a IA, com os dados ligados à pergunta.
    ===================================================================== */
-const IA_CONFIG = { n8nUrl: '', claudeUrl: '' };
+const IA_CONFIG = { n8nUrl: '', claudeUrl: 'https://script.google.com/macros/s/AKfycbzRp8mIAeTp_itO9Ag6Se034jl2u1zxmMlcE6rULrMiMhAj2OlQXODDrzv1oJe4Sy2n/exec' };
 let SAMPLE = null;
 getSample().then(s=>{ SAMPLE = s; IA_OK = !!s || !!IA_CONFIG.n8nUrl || !!IA_CONFIG.claudeUrl; atualizarChatModo(); });
 const SID = (()=>{ try{ let s=sessionStorage.getItem('portal-sid'); if(!s){ s='sid-'+Math.random().toString(36).slice(2); sessionStorage.setItem('portal-sid',s);} return s; }catch(e){ return 'sid-'+Math.random().toString(36).slice(2); } })();
