@@ -2289,7 +2289,7 @@ const MC = {
   dia: ()=>secM('Meu dia', itens(['É a primeira tela: o que vence hoje e nos próximos dias, o que mudou e onde você foi marcado(a).', 'Seus compromissos: inclua à mão ou traga a agenda do Outlook ou do Google pelo link iCal (Meu dia › Trazer a agenda).', 'Lembretes no WhatsApp: ligue em Meu dia, escolha horário e dias. Só vai para quem ligou, e dá para desligar a qualquer momento.'])),
   sino: ()=>secM('Notificações e @', itens(['O <b>sininho</b>, no alto, mostra o que chegou: card novo do Planner, atribuição, @menção, mudança.', 'Para avisar alguém numa atualização, escreva <b>@</b> e o nome. A pessoa recebe no sininho.', 'Clique na notificação para ir direto à entrega.'])),
   perfil: ()=>secM('Meu perfil', itens(['Clique na sua foto, no alto do menu.', 'Coloque foto (opcional), nome completo, telefone de trabalho e um <b>resumo do que você faz</b>: ajuda a diretoria e o assistente a encaminhar cada assunto para a pessoa certa.'])),
-  contatos: ()=>secM('Contatos da SUBR', itens(['A agenda de toda a SUBR: o nível central por setor, com a chefia em destaque, e as 28 regionais, com o dirigente e as coordenações.', 'Busque por nome, setor, regional ou ramal (atalho: tecla <b>/</b>).', 'Em cada contato: copiar o e-mail, <b>chamar no Teams</b> ou escrever e-mail.', 'Viu algo errado? Avise o suporte.'])),
+  contatos: ()=>secM('Contatos da SUBR', itens(['A agenda de toda a SUBR: o nível central por setor, com a chefia em destaque, e as 28 regionais, com o dirigente e as coordenações.', 'Mudou de telefone ou de ramal? Clique em <b>Atualizar o meu contato</b> (ou em <b>Meu perfil</b>). Nome, setor e e-mail ficam com a chefia ou a administração, que editam e incluem pessoas direto na agenda, sem planilha.', 'Busque por nome, setor, regional ou ramal (atalho: tecla <b>/</b>).', 'Em cada contato: copiar o e-mail, <b>chamar no Teams</b> ou escrever e-mail.', 'Viu algo errado? Avise o suporte.'])),
   assist: ()=>secM('Assistente', itens(['O botão <b>Assistente</b>, no canto, responde com o que você pode ver no portal: o que está com você, o que vence, o que está atrasado, <b>como está</b> uma entrega, <b>quem procurar</b> para um assunto e <b>como fazemos</b> uma atividade.', 'Os atalhos mudam com o seu perfil e com o que você mais usa. Isso fica só no seu navegador; <b>Apagar o que aprendi</b> zera tudo.', 'O que ele sabe responder sozinho não sai do portal. Se a SES ligar o serviço de IA, a pergunta que ele não souber vai para a IA, só com os dados ligados a ela, e a resposta vem marcada como <b>Respondido com IA</b>: confira antes de usar.', '<b>Nunca</b> digite dados de pacientes, CPF ou Cartão SUS.'])),
   lgpd: ()=>secM('Cuidados (LGPD)', itens(['Só informação de trabalho. Nada de dados de saúde de pessoas.', 'Comentários vindos do Planner podem ter dados sensíveis: eles ficam no portal, mas não vão para o assistente.', 'Não compartilhe a senha e saia em computador de uso comum.'])),
   ajuda: ()=>secM('Ajuda', `<p>Dúvida, erro ou ajuste de acesso: ${suporteTxt()}.</p>`)
@@ -6143,7 +6143,12 @@ const fones = (c)=>[c.ramal?`<span class="ag-fone ramal" title="Ramal">Ramal ${e
   c.telefone?`<a class="ag-fone" href="tel:${esc(String(c.telefone).split('/')[0].replace(/\D/g,''))}" title="Telefone">${esc(c.telefone)}</a>`:'', c.celular?`<a class="ag-fone cel" href="tel:${esc(c.celular.replace(/\D/g,''))}" title="Celular">Cel. ${esc(c.celular)}</a>`:''].join('') + extrasAg(c);
 const extrasAg = (c)=>[c.masp?`<span class="ag-fone ag-x" title="MASP">MASP ${esc(c.masp)}</span>`:'', c.aniversario?`<span class="ag-fone ag-x${c.aniversario===(()=>{const d=new Date();return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')})()?' ag-niver':''}" title="Aniversário">Aniversário ${esc(c.aniversario)}</span>`:'', c.sei?`<span class="ag-fone ag-x" title="Unidade no SEI: ${esc(c.sei)}">SEI ${esc(String(c.sei).split(/\s+-\s+/)[0])}</span>`:''].join('');
 const selo = (s)=>`<span class="ag-selo" style="--sc:${(SIGLAS_URS[s]||{}).cor||'#5d6a70'}" title="${esc((SIGLAS_URS[s]||{}).nome||s)}">${s==='DIR'?'Dirigente':esc(s)}</span>`;
-const editAg = (c)=>ehAdmin()?`<button class="nc-mini" data-act="ag-editar" data-v="${c.id}">Editar</button>`:'';
+/* Quem atualiza os Contatos da SUBR sem planilha: a administração e as chefias (tudo); cada pessoa, os próprios telefones */
+const chefiaAg = ()=>!NUVEM.verComo && ['coordenador','diretora','superintendente'].includes(EU()?.papel);
+const meuContatoAg = (c)=>!!(c && c.email && EU()?.email && limpaMail(c.email)===limpaMail(EU().email));
+const editaTudoAg = ()=>ehAdmin() || chefiaAg();
+const podeEditarAg = (c)=>editaTudoAg() || (!NUVEM.verComo && meuContatoAg(c));
+const editAg = (c)=>podeEditarAg(c)?`<button class="nc-mini" data-act="ag-editar" data-v="${c.id}">${!editaTudoAg()?'Editar o meu':'Editar'}</button>`:'';
 const linhaRegional = (c)=>`<div class="ag-linha">${selo(c.sigla)}<div class="ag-linha-t"><b>${esc(c.nome)}</b><div class="ag-fones">${fones(c)}</div>${acoesContato(c)}</div>${editAg(c)}</div>`;
 function cartaoRegional(r){
   const dir = r.l.find(c=>c.sigla==='DIR'), outros = [...ORDEM_SIGLA.slice(1).flatMap(s=>r.l.filter(c=>c.sigla===s)), ...r.l.filter(c=>!ORDEM_SIGLA.includes(c.sigla))];
@@ -6153,7 +6158,7 @@ function cartaoRegional(r){
     ${so ? (so.map(linhaRegional).join('')||'<p class="note">Sem esse contato na planilha.</p>') : `
     ${dir?`<div class="ag-dir"><span class="ag-av g" style="--ac:${SIGLAS_URS.DIR.cor}">${esc(iniciaisAg(dir.nome))}</span><div class="ag-linha-t"><b>${esc(dir.nome)}</b><span class="note">Dirigente regional de saúde</span><div class="ag-fones">${fones(dir)}</div>${acoesContato(dir)}</div>${editAg(dir)}</div>`:'<p class="note">Dirigente não informado.</p>'}
     ${outros.length?`<button class="ag-reg-abrir nc-eq-btn" data-act="ag-reg-abrir" data-v="${r.k}" aria-expanded="${AG.regAbertas.has(r.k)}">${AG.regAbertas.has(r.k)?'Fechar coordenações':`Ver coordenações · ${outros.map(c=>c.sigla).filter((x,i,a)=>a.indexOf(x)===i).join(', ')}`}<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="${AG.regAbertas.has(r.k)?'M5 12l5-5 5 5':'M5 8l5 5 5-5'}"/></svg></button>`+(AG.regAbertas.has(r.k)?`<div class="ag-coords">${outros.map(linhaRegional).join('')}</div>`:''):''}
-    ${AG.regAbertas.has(r.k)&&ehAdmin()?`<button class="ag-reg-novo" data-act="ag-novo" data-n="regional" data-v="${r.k}">+ Contato nesta regional</button>`:''}`}
+    ${AG.regAbertas.has(r.k)&&editaTudoAg()?`<button class="ag-reg-novo" data-act="ag-novo" data-n="regional" data-v="${r.k}">+ Contato nesta regional</button>`:''}`}
   </article>`;
 }
 function cartaoBusca(c, q){
@@ -6218,46 +6223,53 @@ function confirmarDepois(el, txt){
   return false;
 }
 function modalContatoAg(id, pre){
-  if(!ehAdmin()) return;
   pre = pre || {};
   const c = id ? DB.agenda.find(x=>x.id===id) : null, nivel = c ? c.nivel : (pre.nivel||'central');
+  if(c ? !podeEditarAg(c) : !editaTudoAg()) return;
+  const so = c && !editaTudoAg();   /* a própria pessoa: só telefones, ramal e aniversário */
   const v = (k)=>esc(c ? (c[k]||'') : (pre[k]||''));
   let corpo;
   if(nivel==='central'){
     const un0 = unidadesNC(agSubr().filter(x=>x.nivel==='central'));
     const sigAtual = c ? Object.values(un0).find(u=>u.l.includes(c))?.sig : pre.sig;
     const {html} = opcoesSetorNC(sigAtual);
-    corpo = `<label class="field full" for="agf-nome">Nome<input type="text" id="agf-nome" name="nome" required maxlength="120" value="${v('nome')}"></label>
-      <label class="field full" for="agf-setor">Setor<select id="agf-setor" name="sig" data-act="agf-setor">${html}<option value="__novo">+ Novo setor…</option></select></label>
+    corpo = `<label class="field full" for="agf-nome">Nome<input type="text" id="agf-nome" name="nome" required maxlength="120" ${so?'disabled':''} value="${v('nome')}"></label>
+      <label class="field full" for="agf-setor">Setor<select id="agf-setor" name="sig" data-act="agf-setor" ${so?'disabled':''}>${html}<option value="__novo">+ Novo setor…</option></select></label>
       <div class="agf-novo full" id="agf-novo" hidden>
         <label class="field" for="agf-sn">Nome do novo setor<input type="text" id="agf-sn" name="setor_nome" maxlength="140" placeholder="Ex.: Coordenação de …"></label>
         <label class="field" for="agf-ss">Sigla<input type="text" id="agf-ss" name="setor_sigla" maxlength="20" placeholder="Ex.: CXYZ"></label>
         <label class="field" for="agf-sp">Fica dentro de<select id="agf-sp" name="setor_pai">${opcoesSetorNC('').html}</select></label></div>
       <label class="field" for="agf-ramal">Ramal<input type="text" id="agf-ramal" name="ramal" maxlength="40" value="${v('ramal')}"></label>
-      <label class="field" for="agf-email">E-mail<input type="text" id="agf-email" name="email" type="email" maxlength="120" value="${v('email')}"></label>
-      <label class="field" for="agf-masp">MASP<input type="text" id="agf-masp" name="masp" maxlength="20" value="${v('masp')}"></label>
+      <label class="field" for="agf-email">E-mail<input type="text" id="agf-email" name="email" type="email" maxlength="120" value="${v('email')}" ${so?'disabled title="É o seu login: só a administração ou a chefia muda"':''}></label>
+      <label class="field" for="agf-masp">MASP<input type="text" id="agf-masp" name="masp" maxlength="20" ${so?'disabled':''} value="${v('masp')}"></label>
       <label class="field" for="agf-niver">Aniversário (dia/mês)<input type="text" id="agf-niver" name="aniversario" maxlength="5" pattern="\\d{2}/\\d{2}" placeholder="dd/mm" value="${v('aniversario')}"></label>
-      <label class="check full"><input type="checkbox" name="chefia" ${c && ehChefiaNC(c) ? 'checked' : ''}> É a chefia do setor</label>`;
+      <label class="check full"><input type="checkbox" name="chefia" ${so?'disabled':''} ${c && ehChefiaNC(c) ? 'checked' : ''}> É a chefia do setor</label>`;
   } else {
     const regs = regionaisAgenda(), regAtual = c ? chaveReg(c.regional) : pre.k;
-    corpo = `<label class="field full" for="agf-nome">Nome<input type="text" id="agf-nome" name="nome" required maxlength="120" value="${v('nome')}"></label>
-      <label class="field" for="agf-reg">Regional<select id="agf-reg" name="regional">${regs.map(r=>`<option value="${esc(r.k)}" ${r.k===regAtual?'selected':''}>${esc(r.nome)}</option>`).join('')}</select></label>
-      <label class="field" for="agf-sig">Área<select id="agf-sig" name="sigla">${ORDEM_SIGLA.map(s=>`<option value="${s}" ${(c?c.sigla:pre.sigla)===s?'selected':''}>${s==='DIR'?'Dirigente':esc((SIGLAS_URS[s]||{}).nome||s)}</option>`).join('')}</select></label>
+    corpo = `<label class="field full" for="agf-nome">Nome<input type="text" id="agf-nome" name="nome" required maxlength="120" ${so?'disabled':''} value="${v('nome')}"></label>
+      <label class="field" for="agf-reg">Regional<select id="agf-reg" name="regional" ${so?'disabled':''}>${regs.map(r=>`<option value="${esc(r.k)}" ${r.k===regAtual?'selected':''}>${esc(r.nome)}</option>`).join('')}</select></label>
+      <label class="field" for="agf-sig">Área<select id="agf-sig" name="sigla" ${so?'disabled':''}>${ORDEM_SIGLA.map(s=>`<option value="${s}" ${(c?c.sigla:pre.sigla)===s?'selected':''}>${s==='DIR'?'Dirigente':esc((SIGLAS_URS[s]||{}).nome||s)}</option>`).join('')}</select></label>
       <label class="field" for="agf-tel">Telefone<input type="text" id="agf-tel" name="telefone" maxlength="60" value="${v('telefone')}"></label>
       <label class="field" for="agf-cel">Celular<input type="text" id="agf-cel" name="celular" maxlength="40" value="${v('celular')}"></label>
       <label class="field" for="agf-voip">VOIP<input type="text" id="agf-voip" name="voip" maxlength="30" value="${v('voip')}"></label>
       <label class="field" for="agf-sei">Unidade no SEI<input type="text" id="agf-sei" name="sei" maxlength="160" value="${v('sei')}"></label>
-      <label class="field" for="agf-email">E-mail institucional<input type="text" id="agf-email" name="email" type="email" maxlength="120" value="${v('email')}"></label>
+      <label class="field" for="agf-email">E-mail institucional<input type="text" id="agf-email" name="email" type="email" maxlength="120" value="${v('email')}" ${so?'disabled title="É o seu login: só a administração ou a chefia muda"':''}></label>
       <label class="field" for="agf-es">E-mail do setor<input type="text" id="agf-es" name="email_setor" type="email" maxlength="120" value="${v('email_setor')}"></label>`;
   }
   modal(`<div class="modal-h"><div><div class="eyebrow">Contatos da SUBR · ${nivel==='central'?'nível central':'regionais'}</div><h2>${c?'Editar contato':'Novo contato'}</h2>
-      <p class="note">O que você muda aqui vale mesmo depois de atualizar com uma planilha nova.</p></div>${xBtn}</div>
+      <p class="note">${so?'Você atualiza os seus telefones, o ramal e o aniversário. Nome, setor e e-mail ficam com a chefia ou a administração.':'O que você muda aqui vale mesmo depois de atualizar com uma planilha nova.'}</p></div>${xBtn}</div>
     <form data-form="agenda" data-id="${c?c.id:''}" data-nivel="${nivel}"><div class="fields agf">${corpo}</div>
-      <div class="actions">${c?`<button type="button" class="btn danger-ghost" data-act="ag-remover" data-v="${c.id}">Tirar da agenda</button>`:''}<span style="flex:1"></span><button type="button" class="btn" data-act="fechar">Cancelar</button><button class="btn primary">Salvar</button></div></form>`, 'nc-modal');
+      <div class="actions">${c&&editaTudoAg()?`<button type="button" class="btn danger-ghost" data-act="ag-remover" data-v="${c.id}">Tirar da agenda</button>`:''}<span style="flex:1"></span><button type="button" class="btn" data-act="fechar">Cancelar</button><button class="btn primary">Salvar</button></div></form>`, 'nc-modal');
 }
 function salvarContatoAg(f, fd){
-  if(!ehAdmin()) return;
   const id = f.dataset.id, nivel = f.dataset.nivel, hoje = hojeISO();
+  if(!editaTudoAg()){
+    const c = id ? DB.agenda.find(x=>x.id===id) : null; if(!c || !meuContatoAg(c) || NUVEM.verComo) return;
+    const campos = nivel==='central' ? ['ramal','aniversario'] : ['telefone','celular','voip','sei'];
+    campos.forEach(k=>c[k] = (fd[k]||'').trim()); if(nivel!=='central') c.email_setor = limpaMail(fd.email_setor||'');
+    if(c.aniversario && !/^\d{2}\/\d{2}$/.test(c.aniversario)){ toast('Aniversário no formato dd/mm.'); return; }
+    c.editado = 'SIM'; c.atualizado = hoje; salvar(); fechar(); const y = window.scrollY; render(); window.scrollTo(0,y); toast('Seus contatos foram atualizados.'); return;
+  }
   if(!guardaLGPD([fd.nome])) return;
   if(nivel==='central' && fd.sig==='__novo' && (!(fd.setor_nome||'').trim() || !(fd.setor_sigla||'').trim())){ toast('Diga o nome e a sigla do novo setor.'); return; }
   let c = id ? DB.agenda.find(x=>x.id===id) : null;
@@ -6282,10 +6294,10 @@ function salvarContatoAg(f, fd){
   toast(id ? `${c.nome.split(' ')[0]} atualizado(a).` : `${c.nome.split(' ')[0]} incluído(a).`);
 }
 function pessoaNC(c){
-  const adm = ehAdmin();
+  const adm = editaTudoAg();
   return `<div class="nc-pessoa"><span class="ag-av" style="--ac:#5b5fc7">${esc(iniciaisAg(c.nome))}</span>
     <div class="ag-linha-t"><b>${esc(c.nome)}</b><div class="ag-fones">${fones(c)}</div>${acoesContato(c)}</div>
-    ${adm?`<span class="nc-adm"><button class="nc-mini" data-act="ag-editar" data-v="${c.id}">Editar</button><button class="nc-mini" data-act="ag-chefia" data-v="${c.id}" title="Marcar como chefia do setor">Chefia</button></span>`:''}</div>`;
+    ${adm?`<span class="nc-adm"><button class="nc-mini" data-act="ag-editar" data-v="${c.id}">Editar</button><button class="nc-mini" data-act="ag-chefia" data-v="${c.id}" title="Marcar como chefia do setor">Chefia</button></span>`:podeEditarAg(c)?`<span class="nc-adm">${editAg(c)}</span>`:''}</div>`;
 }
 /* Nível central no formato do Quem é quem: um nível abaixo do outro; clicar abre a equipe e os contatos */
 const nomeSigNC = (u)=>u.sig==='GAB'?'Gabinete':u.sig==='ASSESSORIA'?'Assessoria':u.sig;
@@ -6301,8 +6313,8 @@ function topoNC(u){ return `<div class="org-topo"><div class="org-rotulo">${esc(
 /* Nível central no mesmo desenho dos cartões das regionais: setor como título, chefia em destaque, equipe ao abrir */
 const botaoEquipeNC = (u, n, ab, txt)=>`<button class="ag-reg-abrir nc-eq-btn" data-act="nc-abrir" data-v="${esc(u.sig)}" aria-expanded="${ab}">${ab?'Fechar equipe':(txt||'Ver equipe')+` · ${n} pessoa${n>1?'s':''}`}<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="${ab?'M5 12l5-5 5 5':'M5 8l5 5 5-5'}"/></svg></button>`;
 function cartaoSetorNC(un, u){
-  const ch = u.l.filter(ehChefiaNC), eq = u.l.filter(c=>!ehChefiaNC(c)).sort((a,b)=>a.nome.localeCompare(b.nome,'pt')), ab = AG.ncAbertos.has(u.sig), adm = ehAdmin();
-  const linha = (c)=>`<div class="ag-linha"><span class="ag-av" style="--ac:#5b5fc7">${esc(iniciaisAg(c.nome))}</span><div class="ag-linha-t"><b>${esc(c.nome)}</b><div class="ag-fones">${fones(c)}</div>${acoesContato(c)}</div>${adm?`<span class="nc-adm"><button class="nc-mini" data-act="ag-editar" data-v="${c.id}">Editar</button><button class="nc-mini" data-act="ag-chefia" data-v="${c.id}" title="Marcar como chefia do setor">Chefia</button></span>`:''}</div>`;
+  const ch = u.l.filter(ehChefiaNC), eq = u.l.filter(c=>!ehChefiaNC(c)).sort((a,b)=>a.nome.localeCompare(b.nome,'pt')), ab = AG.ncAbertos.has(u.sig), adm = editaTudoAg();
+  const linha = (c)=>`<div class="ag-linha"><span class="ag-av" style="--ac:#5b5fc7">${esc(iniciaisAg(c.nome))}</span><div class="ag-linha-t"><b>${esc(c.nome)}</b><div class="ag-fones">${fones(c)}</div>${acoesContato(c)}</div>${adm?`<span class="nc-adm"><button class="nc-mini" data-act="ag-editar" data-v="${c.id}">Editar</button><button class="nc-mini" data-act="ag-chefia" data-v="${c.id}" title="Marcar como chefia do setor">Chefia</button></span>`:podeEditarAg(c)?`<span class="nc-adm">${editAg(c)}</span>`:''}</div>`;
   return `<article class="ag-reg nc-card${ab?' aberto':''}" id="nc-${esc(u.sig)}">
     <header class="ag-reg-h"><span class="ag-tipo nc-t">${esc(nomeSigNC(u))}</span><h3>${esc(u.nome)}</h3></header>
     ${ch.length?ch.map(c=>`<div class="ag-dir"><span class="ag-av g" style="--ac:#1f4e6b">${esc(iniciaisAg(c.nome))}</span><div class="ag-linha-t"><b>${esc(c.nome)}</b><span class="note">${esc(rotuloChefia(u,c))}</span><div class="ag-fones">${fones(c)}</div>${acoesContato(c)}</div>${adm?`<span class="nc-adm"><button class="nc-mini" data-act="ag-editar" data-v="${c.id}">Editar</button></span>`:''}</div>`).join('')
@@ -6314,9 +6326,9 @@ function cartaoSetorNC(un, u){
 }
 /* Cartão largo: a autoridade do setor no topo, a equipe dela e, dentro, os setores ligados como cartões menores */
 function cartaoGrandeNC(un, g){
-  const u = g.u, ch = u.l.filter(ehChefiaNC), eq = u.l.filter(c=>!ehChefiaNC(c)).sort((a,b)=>a.nome.localeCompare(b.nome,'pt')), ab = AG.ncAbertos.has(u.sig), adm = ehAdmin();
+  const u = g.u, ch = u.l.filter(ehChefiaNC), eq = u.l.filter(c=>!ehChefiaNC(c)).sort((a,b)=>a.nome.localeCompare(b.nome,'pt')), ab = AG.ncAbertos.has(u.sig), adm = editaTudoAg();
   const dentro = g.cards.slice(1), total = g.cards.reduce((n,c)=>n+c.l.length,0);
-  const linha = (c)=>`<div class="ag-linha"><span class="ag-av" style="--ac:#5b5fc7">${esc(iniciaisAg(c.nome))}</span><div class="ag-linha-t"><b>${esc(c.nome)}</b><div class="ag-fones">${fones(c)}</div>${acoesContato(c)}</div>${adm?`<span class="nc-adm"><button class="nc-mini" data-act="ag-editar" data-v="${c.id}">Editar</button><button class="nc-mini" data-act="ag-chefia" data-v="${c.id}" title="Marcar como chefia do setor">Chefia</button></span>`:''}</div>`;
+  const linha = (c)=>`<div class="ag-linha"><span class="ag-av" style="--ac:#5b5fc7">${esc(iniciaisAg(c.nome))}</span><div class="ag-linha-t"><b>${esc(c.nome)}</b><div class="ag-fones">${fones(c)}</div>${acoesContato(c)}</div>${adm?`<span class="nc-adm"><button class="nc-mini" data-act="ag-editar" data-v="${c.id}">Editar</button><button class="nc-mini" data-act="ag-chefia" data-v="${c.id}" title="Marcar como chefia do setor">Chefia</button></span>`:podeEditarAg(c)?`<span class="nc-adm">${editAg(c)}</span>`:''}</div>`;
   return `<section class="nc-grande" id="nc-g-${esc(u.sig)}">
     <header class="nc-gr-h"><span class="ag-tipo nc-t">${esc(nomeSigNC(u))}</span><div><h2>${esc(u.nome)}</h2><span class="note">${g.caminho.length?`${g.caminho.map(x=>esc(nomeSigNC(x))).join(' › ')} › ${esc(nomeSigNC(u))} · `:''}${total} pessoa${total>1?'s':''}</span></div></header>
     <div class="nc-azul">
@@ -6343,7 +6355,7 @@ function viewAgendaCentral(cen){
   const comEq = Object.values(un).filter(u=>u.l.some(c=>!ehChefiaNC(c))).map(u=>u.sig), abertos = comEq.length && comEq.every(k=>AG.ncAbertos.has(k));
   return `<div class="nc-topo-barra"><div class="nc-atalhos">${grupos.map(g=>`<button data-act="nc-ir" data-v="g-${esc(g.u.sig)}">${esc(nomeSigNC(g.u))}</button>`).join('')}</div>
       <button class="btn small" data-act="nc-todos" data-v="${abertos?'0':'1'}">${abertos?'Fechar todas as equipes':'Abrir todas as equipes'}</button></div>
-    ${ehAdmin()?`<div class="nc-admbar"><span class="note">Administração: abra a equipe de um setor para editar, mover alguém de setor ou marcar a chefia.</span><button class="btn small" data-act="ag-novo" data-n="central">+ Pessoa ou setor novo</button></div>`:''}
+    ${editaTudoAg()?`<div class="nc-admbar"><span class="note">${ehAdmin()?'Administração':'Chefia'}: abra a equipe de um setor para editar, mover alguém de setor ou marcar a chefia.</span><button class="btn small" data-act="ag-novo" data-n="central">+ Pessoa ou setor novo</button></div>`:''}
     ${grupos.map(g=>cartaoGrandeNC(un, g)).join('')}`;
 }
 function modalSetorNC(sig){
@@ -6353,10 +6365,10 @@ function modalSetorNC(sig){
   modal(`<div class="modal-h"><div><div class="eyebrow">${esc(tipoNC(u))}${pai?` · ${esc(nomeSigNC(pai))}`:''}</div><h2>${esc(u.nome)}</h2><p class="note">${u.l.length} pessoa${u.l.length>1?'s':''} na planilha do nível central</p></div>${xBtn}</div>
     ${ch.length?ch.map(c=>`<div class="nc-chefe"><span class="ag-av g" style="--ac:#1f4e6b">${esc(iniciaisAg(c.nome))}</span>
       <div class="ag-linha-t"><span class="nc-rot">${esc(rotuloChefia(u,c))}</span><b>${esc(c.nome)}</b><div class="ag-fones">${fones(c)}</div>${acoesContato(c)}</div>
-      ${ehAdmin()?`<span class="nc-adm"><button class="nc-mini" data-act="ag-editar" data-v="${c.id}">Editar</button><button class="nc-mini on" data-act="ag-chefia" data-v="${c.id}" data-s="${esc(sig)}" title="Tirar a marca de chefia">Chefia ✓</button></span>`:''}</div>`).join('')
+      ${editaTudoAg()?`<span class="nc-adm"><button class="nc-mini" data-act="ag-editar" data-v="${c.id}">Editar</button><button class="nc-mini on" data-act="ag-chefia" data-v="${c.id}" data-s="${esc(sig)}" title="Tirar a marca de chefia">Chefia ✓</button></span>`:''}</div>`).join('')
       : `<p class="nc-sem">Chefia não informada na planilha.${ehAdmin()?' Marque abaixo quem é.':''}</p>`}
     ${eq.length?`<div class="org-rotulo" style="margin:16px 0 4px">Equipe · ${eq.length}</div><div class="nc-equipe">${eq.map(c=>pessoaNC(c).replace('data-act="ag-chefia"', `data-s="${esc(sig)}" data-act="ag-chefia"`)).join('')}</div>`:''}
-    <div class="actions">${ehAdmin()?`<button class="btn" data-act="ag-novo" data-n="central" data-v="${esc(sig)}">+ Pessoa neste setor</button><span style="flex:1"></span>`:''}<button class="btn" data-act="fechar">Fechar</button></div>`, 'nc-modal');
+    <div class="actions">${editaTudoAg()?`<button class="btn" data-act="ag-novo" data-n="central" data-v="${esc(sig)}">+ Pessoa neste setor</button><span style="flex:1"></span>`:''}<button class="btn" data-act="fechar">Fechar</button></div>`, 'nc-modal');
 }
 const MESES_AG = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 function niverMes(cen){
@@ -6377,7 +6389,7 @@ function viewAgenda(){
          ${AG.fSigla||AG.fReg?'':(()=>{ const tudo = regs.length && regs.every(r=>AG.regAbertas.has(r.k)); return `<button class="btn small" data-act="ag-reg-todas" data-v="${tudo?'0':'1'}">${tudo?'Fechar todas':'Abrir todas as coordenações'}</button>`; })()}</div>
        <div class="ag-grade${AG.fReg?' uma':''}">${regs.filter(r=>!AG.fReg || r.k===AG.fReg).map(cartaoRegional).join('')||'<div class="vazio-box">Regionais ainda não importadas.</div>'}</div>`;
   return `<div class="head"><div><div class="eyebrow">Conhecimento</div><h1>Contatos da SUBR</h1><p>Nível central e as regionais: dirigentes e as coordenações com quem mais falamos.</p></div>
-    <span class="toolbar">${ehAdmin()?'<button class="btn" data-act="ag-importar">Atualizar com as planilhas</button>':''}${agSubr().length?'<button class="btn" data-act="ag-excel">Baixar em Excel</button>':''}</span></div>
+    <span class="toolbar">${(()=>{ const m = !NUVEM.verComo && (DB.agenda||[]).find(c=>c.removido!=='SIM' && meuContatoAg(c)); return m ? `<button class="btn" data-act="ag-editar" data-v="${m.id}">Atualizar o meu contato</button>` : ''; })()}${ehAdmin()?'<button class="btn" data-act="ag-importar">Atualizar com as planilhas</button>':''}${agSubr().length?'<button class="btn" data-act="ag-excel">Baixar em Excel</button>':''}</span></div>
   <div class="ag-busca"><svg viewBox="0 0 20 20" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="9" cy="9" r="6"/><path d="M13.5 13.5L18 18"/></svg>
     <input id="ag-q" type="search" data-act="ag-q" value="${esc(AG.q)}" placeholder="Busque por nome, regional, coordenação, setor, ramal ou e-mail" aria-label="Buscar contato" autocomplete="off"><kbd title="Atalho">/</kbd></div>
   ${q?'':`<div class="ag-abas" role="tablist"><button role="tab" class="${AG.aba==='regionais'?'on':''}" aria-selected="${AG.aba==='regionais'}" data-act="ag-aba" data-v="regionais">Regionais <span class="num">${regs.length}</span></button><button role="tab" class="${AG.aba==='central'?'on':''}" aria-selected="${AG.aba==='central'}" data-act="ag-aba" data-v="central">Nível central <span class="num">${cen.length}</span></button></div>`}
@@ -7134,6 +7146,7 @@ function modalPerfil(uid, rasc){
       <p class="note">Escreva ou fale com suas palavras os temas, sistemas e rotinas que você toca. A diretoria usa isso para saber a quem encaminhar cada assunto, e a IA usa para sugerir quem executa uma demanda.</p>
       <p class="lgpd-line">Só o resumo vai para a IA; e-mail e telefone ficam no portal. Não coloque dados de pacientes nem informações pessoais.</p>
       ${!meu ? `<p class="note">Você está editando o perfil de ${esc(u.nome)} como ${ehDiretora()?'diretora':'coordenação'}. O lembrete da manhã só a própria pessoa liga.</p>` : ''}
+      ${meu ? (()=>{ const ag = (DB.agenda||[]).find(c=>c.removido!=='SIM' && meuContatoAg(c)); return ag ? `<p class="note">Seus telefones nos <b>Contatos da SUBR</b>${ag.ramal?': ramal '+esc(ag.ramal):''}. <button type="button" class="mini" data-act="ag-editar" data-v="${ag.id}">Atualizar</button></p>` : ''; })() : ''}
       ${meu ? `<p class="note">Lembrete da manhã: <b>${lembreteDe(u).ativo?'ligado às '+esc(lembreteDe(u).horario)+', pelo '+nomeCanal(lembreteDe(u).canal):'desligado'}</b>. <button type="button" class="mini" data-act="lembrete-config">Configurar</button></p>` : ''}
       <div class="actions"><button type="button" class="btn" data-act="fechar">Cancelar</button><button type="submit" class="btn primary">Salvar perfil</button></div>
     </form>`);
@@ -7814,11 +7827,11 @@ document.addEventListener('click', (ev)=>{
   if(a==='nc-abrir'){ AG.ncAbertos.has(v) ? AG.ncAbertos.delete(v) : AG.ncAbertos.add(v); const y = window.scrollY; render(); window.scrollTo(0,y); return; }
   if(a==='nc-todos'){ const un = unidadesNC(agSubr().filter(c=>c.nivel==='central')); AG.ncAbertos = v==='1' ? new Set(Object.keys(un)) : new Set(); const y = window.scrollY; render(); window.scrollTo(0,y); return; }
   if(a==='nc-ir'){ const c = document.getElementById('nc-'+v); if(c){ c.scrollIntoView({behavior:'smooth', block:'start'}); c.classList.add('destaque'); setTimeout(()=>c.classList.remove('destaque'), 1600); } return; }
-  if(a==='ag-chefia'){ if(!ehAdmin()) return; const c = DB.agenda.find(x=>x.id===v); if(c){ c.chefia = ehChefiaNC(c) ? 'NÃO' : 'SIM'; c.editado = 'SIM'; salvar(); const y = window.scrollY; render(); window.scrollTo(0,y); if(el.dataset.s) modalSetorNC(el.dataset.s); toast(`${c.nome.split(' ')[0]} ${c.chefia==='SIM'?'marcado(a) como chefia':'sem a marca de chefia'}`); } return; }
+  if(a==='ag-chefia'){ if(!editaTudoAg()) return; const c = DB.agenda.find(x=>x.id===v); if(c){ c.chefia = ehChefiaNC(c) ? 'NÃO' : 'SIM'; c.editado = 'SIM'; salvar(); const y = window.scrollY; render(); window.scrollTo(0,y); if(el.dataset.s) modalSetorNC(el.dataset.s); toast(`${c.nome.split(' ')[0]} ${c.chefia==='SIM'?'marcado(a) como chefia':'sem a marca de chefia'}`); } return; }
   if(a==='nc-setor'){ modalSetorNC(v); return; }
   if(a==='ag-editar'){ modalContatoAg(v); return; }
   if(a==='ag-novo'){ const n = el.dataset.n; modalContatoAg(null, n==='central' ? {nivel:'central', sig:v||''} : {nivel:'regional', k:v, sigla:'AGRE'}); return; }
-  if(a==='ag-remover'){ if(!ehAdmin()) return; const c = DB.agenda.find(x=>x.id===v); if(c && confirmarDepois(el, 'Clique de novo para tirar')){ c.removido = 'SIM'; c.editado = 'SIM'; salvar(); fechar(); const y = window.scrollY; render(); window.scrollTo(0,y); toast(`${c.nome.split(' ')[0]} saiu da agenda.`); } return; }
+  if(a==='ag-remover'){ if(!editaTudoAg()) return; const c = DB.agenda.find(x=>x.id===v); if(c && confirmarDepois(el, 'Clique de novo para tirar')){ c.removido = 'SIM'; c.editado = 'SIM'; salvar(); fechar(); const y = window.scrollY; render(); window.scrollTo(0,y); toast(`${c.nome.split(' ')[0]} saiu da agenda.`); } return; }
   if(a==='ag-reg-abrir'){ AG.regAbertas.has(v) ? AG.regAbertas.delete(v) : AG.regAbertas.add(v); const y = window.scrollY; render(); window.scrollTo(0,y); return; }
   if(a==='ag-reg-todas'){ AG.regAbertas = v==='1' ? new Set(regionaisAgenda().map(r=>r.k)) : new Set(); const y = window.scrollY; render(); window.scrollTo(0,y); return; }
   if(a==='ag-sigla'){ AG.fSigla = v; render(); return; }
