@@ -1685,7 +1685,7 @@ const CONFIG = {
    ===================================================================== */
 const NUVEM = {on: !!(CONFIG.firebase && CONFIG.firebase.apiKey), pend:{}, pronto:false, auth:null, fs:null, uid:null, snap:{}, mapas:{}, ouvintes:[], t:null, falhas:new Set(), renderPend:false};
 /* o que vai para a nuvem; o resto é só da tela */
-const COLS_NUVEM = ['unidades','usuarios','status','prioridades','modelos_pasta','rotulos','agenda','pastas','documentos','entregas','atribuicoes','registros','procedimentos','etapas','contatos','reunioes','backups','notificacoes','fila_planner','entrada_planner','compromissos','agenda_fontes','registro_ia','vistos','cargas','solicitacoes'];
+const COLS_NUVEM = ['unidades','usuarios','status','prioridades','modelos_pasta','rotulos','agenda','pastas','documentos','entregas','atribuicoes','registros','procedimentos','etapas','contatos','reunioes','backups','notificacoes','fila_planner','entrada_planner','compromissos','agenda_fontes','registro_ia','vistos','cargas','solicitacoes','pedidos_login'];
 const FB_VER = '12.19.0';
 function carregarScript(src){ return new Promise((ok, erro)=>{ const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = ()=>erro(new Error('Não carregou '+src)); document.head.appendChild(s); }); }
 async function iniciarNuvem(){
@@ -1728,6 +1728,8 @@ function consultasNuvem(eu){
   add('presenca', col('presenca'));
   if(!NUVEM.verComo){ add('agenda_fontes', col('agenda_fontes').where(FP(),'==',uid)); add('backups', col('backups').where('gerado_por','==',uid)); if(eu.papel==='admin') add('backups', col('backups').where('tipo','==','automatico')); }
   const unid = ['pastas','documentos','entregas','atribuicoes','registros','procedimentos','etapas','contatos','reunioes','fila_planner'];
+  /* pedidos de login para quem está na agenda e não tem acesso: a administração vê todos; cada chefia, os que fez */
+  if(!NUVEM.verComo) add('pedidos_login', eu.papel==='admin' ? col('pedidos_login') : col('pedidos_login').where('pedido_por','==',uid));
   if(eu.papel==='admin'){ add('cargas', col('cargas').where('criado_por','==',uid)); add('solicitacoes', col('solicitacoes')); }
   else if(eu.papel==='superintendente'){
     /* a superintendência recebe tudo da SIR (pastas e documentos das coordenações também, para o Assistente achar) */
@@ -1829,7 +1831,7 @@ function agendarRender(){
 document.addEventListener('focusout', ()=>{ if(NUVEM.renderPend){ NUVEM.renderPend = false; agendarRender(); } });
 /* grava só o que mudou desde a última leitura, documento por documento */
 function gravarNuvem(){ if(NUVEM.verComo){ avisoSoLeitura(); return; } if(!NUVEM.pronto) return; clearTimeout(NUVEM.t); NUVEM.t = setTimeout(enviarMudancas, 300); }
-const ORDEM_GRAVA = ['unidades','usuarios','solicitacoes','pastas','documentos','entregas','atribuicoes','registros','procedimentos','etapas','contatos','reunioes','backups','fila_planner','entrada_planner','notificacoes','compromissos','agenda_fontes','registro_ia','vistos','cargas','agenda','rotulos','status','prioridades','modelos_pasta'];
+const ORDEM_GRAVA = ['unidades','usuarios','solicitacoes','pastas','documentos','entregas','atribuicoes','registros','procedimentos','etapas','contatos','reunioes','backups','fila_planner','entrada_planner','notificacoes','compromissos','agenda_fontes','registro_ia','vistos','cargas','pedidos_login','agenda','rotulos','status','prioridades','modelos_pasta'];
 const limpoNuvem = (d)=>{ const x = JSON.parse(JSON.stringify(d)); delete x.id; return x; };
 async function enviarMudancas(){ if(NUVEM.verComo) return;
   let erros = 0;
@@ -2237,6 +2239,11 @@ function blocoPedidosAdm(){
         ${!/@saude\.mg\.gov\.br$/i.test(s.email||'')?'<div class="doc-meta" style="color:var(--crit)">E-mail fora do domínio saude.mg.gov.br: confira antes de liberar.</div>':''}</div>
       <div class="doc-acoes"><button class="btn small primary" data-act="sol-aprovar" data-v="${s.id}">Liberar</button><button class="btn small" data-act="sol-recusar" data-v="${s.id}">Recusar</button></div></div>`).join('')}</div>`
       : '<p class="note">Nenhum pedido esperando.</p>'}
+    ${(()=>{ const pl = (DB.pedidos_login||[]).filter(p=>p.status==='novo').sort((a,b)=>String(b.criado_em).localeCompare(String(a.criado_em)));
+      return pl.length ? `<div class="org-rotulo" style="margin:14px 0 6px">Logins pedidos pelas chefias · ${pl.length}</div><div class="doc-lista">${pl.map(p=>`<div class="doc-item"><div><h3>${esc(p.nome)}</h3><div class="doc-meta">${esc(p.email)}<br>pedido por ${esc(p.pedido_por_nome||'')} em ${esc(String(p.criado_em||'').slice(0,16))}${p.avisado_em?' · avisado no Teams':''}</div></div>
+        <div class="doc-corpo"><p><b>${esc((U(p.unidade_id)||{}).sigla||p.unidade_id)}</b> · perfil: ${esc(PAPEL[p.papel]||p.papel)}</p>${p.obs?`<div class="doc-meta">${esc(p.obs)}</div>`:''}</div>
+        <div class="doc-acoes"><button class="btn small primary" data-act="ac-criar">Criar acesso</button><button class="btn small" data-act="pl-login-feito" data-v="${p.id}">Marcar como feito</button></div></div>`).join('')}</div>
+        <p class="note">Em <b>Criar acessos</b> a pessoa já aparece na lista (vem da agenda). Depois de criar, marque o pedido como feito.</p>` : ''; })()}
     ${outros.length?`<details class="adm-hist"><summary>Últimos analisados</summary><ul>${outros.map(s=>`<li>${esc(s.nome)} · ${esc(s.email)} · <b>${s.status==='aprovado'?'liberado':'recusado'}</b> em ${esc(String(s.analisado_em||'').slice(0,10))}</li>`).join('')}</ul></details>`:''}
   </section>`;
 }
@@ -6148,7 +6155,36 @@ const tituloNome = (t)=>String(t||'').trim().replace(/\s+/g,' ').toLowerCase().r
 const limpaFone = (t)=>String(t||'').replace(/\s*-\s*/g,'-').replace(/\s*\/\s*/g,'/').replace(/\s+/g,' ').trim();
 const limpaMail = (t)=>String(t||'').trim().toLowerCase().replace(/\s+/g,'');
 const mailSuspeito = (m)=>!!m && !/@saude\.mg\.gov\.br$/.test(m);
-const agSubr = ()=>(DB.agenda||[]).filter(c=>c.removido!=='SIM');
+/* Nível central segue Pessoas e acessos: quem tem login aparece no setor da unidade e com a chefia do perfil.
+   Quem não tem login continua como veio da planilha (ou da edição na agenda). */
+const CHEFE_PAPEL = ['superintendente','diretora','coordenador'];
+function setorDoPortal(uid){
+  const cad = []; let u = U(uid), n = 0;
+  while(u && n<6){ if(u.tipo==='subsecretaria') break; cad.unshift(u); if(u.id===CONFIG.raiz) break; u = U(u.pai_id); n++; }
+  return cad.map(x=>`${x.nome} (${x.sigla})`).join(' / ');
+}
+const cadeiaDoPortal = (uid)=>{ const cad = []; let u = U(uid), n = 0; while(u && n<6){ if(u.tipo==='subsecretaria') break; cad.unshift({sig:u.sigla, nome:u.nome}); if(u.id===CONFIG.raiz) break; u = U(u.pai_id); n++; } return cad; };
+function agSubr(){
+  const base = (DB.agenda||[]).filter(c=>c.removido!=='SIM');
+  const us = (DB.usuarios||[]).filter(u=>ativoU(u) && u.unidade_id && U(u.unidade_id) && U(u.unidade_id).ativo!=='NÃO' && u.papel!=='admin');
+  if(!us.length) return base;
+  const porMail = {}, porNome = {};
+  us.forEach(u=>{ if(u.email) porMail[limpaMail(u.email)] = u; [u.nome_completo, u.nome].filter(Boolean).forEach(n=>{ const k = normTxt(n); if(k.includes(' ')) porNome[k] = u; }); });
+  const usados = new Set();
+  const out = base.map(c=>{
+    if(c.nivel!=='central') return c;
+    const u = (c.email && porMail[limpaMail(c.email)]) || porNome[normTxt(c.nome)];
+    if(!u || usados.has(u.id)) return c;
+    usados.add(u.id);
+    const setor = setorDoPortal(u.unidade_id);
+    return setor ? Object.assign({}, c, {setor, setor_pai:'', cadeia:cadeiaDoPortal(u.unidade_id), chefia:c.chefia_ag || (CHEFE_PAPEL.includes(u.papel)?'SIM':'NÃO'), do_portal:u.id}) : c;
+  });
+  us.filter(u=>!usados.has(u.id)).forEach(u=>{
+    const setor = setorDoPortal(u.unidade_id); if(!setor) return;
+    out.push({id:'u-'+u.id, nivel:'central', nome:u.nome_completo||u.nome, email:u.email||'', ramal:u.telefone||'', setor, setor_pai:'', cadeia:cadeiaDoPortal(u.unidade_id), chefia:CHEFE_PAPEL.includes(u.papel)?'SIM':'NÃO', do_portal:u.id, so_portal:'SIM'});
+  });
+  return out;
+}
 function regionaisAgenda(){
   const m = new Map();
   agSubr().filter(c=>c.nivel==='regional').forEach(c=>{ const k = chaveReg(c.regional); if(!m.has(k)) m.set(k, {k, nome:c.regional, tipo:'', l:[]}); const r = m.get(k); r.l.push(c); if(c.sigla==='DIR'){ r.nome = c.regional; r.tipo = c.regional_tipo||''; } });
@@ -6169,9 +6205,42 @@ const marca = (txt, q)=>{ const base = String(txt||''), ps = normTxt(q).trim().s
   const on = new Array(base.length).fill(false); ps.forEach(p=>{ let i = nb.indexOf(p); while(i>=0){ for(let j=i;j<i+p.length;j++) on[j]=true; i = nb.indexOf(p, i+p.length); } });
   let out = '', a = false; for(let i=0;i<base.length;i++){ if(on[i]&&!a){ out+='<mark>'; a=true; } if(!on[i]&&a){ out+='</mark>'; a=false; } out += esc(base[i]); } return out + (a?'</mark>':''); };
 const iniciaisAg = (n)=>String(n||'?').split(/\s+/).filter(w=>w.length>2).slice(0,2).map(w=>w[0]).join('').toUpperCase()||'?';
+/* Contato do nível central sem login: a chefia pede ao suporte (vai para a administração e chega no Teams) */
+function modalPedirLogin(id){
+  const c = agSubr().find(x=>x.id===id); if(!c || !chefiaAg()) return;
+  const un = unidadesNC(agSubr().filter(x=>x.nivel==='central')), sig = Object.values(un).find(u=>u.l.some(x=>x.id===id))?.sig || '';
+  const uns = DB.unidades.filter(u=>ativo(u) && u.tipo!=='subsecretaria'), sug = uns.find(u=>String(u.sigla).toUpperCase()===String(sig).toUpperCase()) || U(EU().unidade_id);
+  modal(`<div class="modal-h"><div><div class="eyebrow">Contatos da SUBR</div><h2>Solicitar login para ${esc(c.nome.split(' ')[0])}</h2><p class="note">O pedido vai para o suporte do portal, com aviso no Teams. Quando o acesso for criado, a pessoa recebe o link e a senha provisória.</p></div>${xBtn}</div>
+    <form data-form="pedir-login" data-id="${esc(id)}" class="form-grid">
+      <label class="field full">Nome<input type="text" value="${esc(c.nome)}" disabled></label>
+      <label class="field full" for="pl-mail">E-mail institucional<input type="email" id="pl-mail" name="email" required maxlength="120" value="${esc(c.email||'')}" placeholder="nome@saude.mg.gov.br"></label>
+      <label class="field" for="pl-un">Unidade<select id="pl-un" name="unidade_id">${uns.map(u=>`<option value="${u.id}" ${sug&&sug.id===u.id?'selected':''}>${esc(u.sigla)} · ${esc(u.nome)}</option>`).join('')}</select></label>
+      <label class="field" for="pl-pf">Perfil<select id="pl-pf" name="papel"><option value="equipe">Equipe</option><option value="coordenador">Coordenação</option>${ehSuper()||ehDiretora()?'<option value="diretora">Direção</option>':''}</select></label>
+      <label class="field full" for="pl-obs">Observação (opcional)<textarea id="pl-obs" name="obs" maxlength="300" rows="2" placeholder="Ex.: chegou hoje na equipe"></textarea></label>
+      <div class="actions full"><button type="button" class="btn" data-act="fechar">Cancelar</button><button class="btn primary">Enviar pedido</button></div></form>`);
+}
+function salvarPedidoLogin(f, fd){
+  const c = agSubr().find(x=>x.id===f.dataset.id); if(!c || !chefiaAg()) return;
+  const email = limpaMail(fd.email);
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return toast('Confira o e-mail.');
+  if((DB.usuarios||[]).some(u=>limpaMail(u.email)===email)) return toast('Esse e-mail já tem login no portal.');
+  if(pedidoLoginDe({nome:c.nome, email})) return toast('Já existe um pedido para essa pessoa.');
+  DB.pedidos_login = DB.pedidos_login || [];
+  DB.pedidos_login.push({id:novoId('pl'), nome:c.nome, email, unidade_id:fd.unidade_id, papel:fd.papel, obs:(fd.obs||'').trim().slice(0,300), pedido_por:EU().id, pedido_por_nome:EU().nome, status:'novo', criado_em:agoraStr()});
+  /* sem e-mail na agenda: completa, para a pessoa aparecer em Criar acessos */
+  const raw = DB.agenda.find(x=>x.id===c.id); if(raw && !raw.email){ raw.email = email; raw.editado = 'SIM'; raw.atualizado = hojeISO(); }
+  salvar(); fechar(); const y = window.scrollY; render(); window.scrollTo(0,y);
+  toast('Pedido enviado ao suporte. O aviso chega no Teams em alguns minutos.');
+}
+const pedidoLoginDe = (c)=>(DB.pedidos_login||[]).find(p=>p.status==='novo' && ((c.email && limpaMail(p.email)===limpaMail(c.email)) || normTxt(p.nome)===normTxt(c.nome)));
+function botaoLoginAg(c){
+  if(c.nivel!=='central' || c.do_portal || !chefiaAg()) return '';
+  if((DB.usuarios||[]).some(u=>c.email && limpaMail(u.email)===limpaMail(c.email))) return '';
+  return pedidoLoginDe(c) ? '<span class="pill muted ag-pl">Login pedido</span>' : `<button class="nc-mini ag-pl" data-act="ag-pedir-login" data-v="${esc(c.id)}">Solicitar login</button>`;
+}
 function acoesContato(c){
   const mails = [c.email, c.email_setor].filter(Boolean);
-  return `<span class="ag-acoes">
+  return `<span class="ag-acoes">${botaoLoginAg(c)}
     ${mails.map(m=>`<button class="ag-mail ${mailSuspeito(m)?'suspeito':''}" data-act="ag-copiar" data-v="${esc(m)}" title="${mailSuspeito(m)?'Confira: domínio diferente de saude.mg.gov.br':'Copiar e-mail'}">${esc(m)}</button>`).join('')}
     ${c.email?`<a class="ag-ico" href="https://teams.microsoft.com/l/chat/0/0?users=${encodeURIComponent(c.email)}" target="_blank" rel="noopener" title="Conversar no Teams" aria-label="Conversar no Teams com ${esc(c.nome)}"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 5h10v8H7l-4 3z"/><path d="M13 8h4v7l-2.5-2H11"/></svg></a>`:''}
     ${mails[0]?`<a class="ag-ico" href="mailto:${esc(mails[0])}" title="Escrever e-mail" aria-label="Escrever e-mail para ${esc(c.nome)}"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2.5" y="4.5" width="15" height="11" rx="1.5"/><path d="M3 5.5l7 5 7-5"/></svg></a>`:''}
@@ -6219,14 +6288,20 @@ function parteSetor(t){
 }
 function unidadesNC(cen){
   const un = {};
-  cen.forEach(c=>{
+  /* Primeiro quem tem login: a estrutura de Pessoas e acessos manda (setor e a quem ele responde) */
+  cen.filter(c=>c.cadeia && c.cadeia.length).forEach(c=>{
+    c.cadeia.forEach((p,i)=>{ const pai = i ? c.cadeia[i-1].sig : (PAI_NC[p.sig]||'');
+      if(!un[p.sig]) un[p.sig] = {sig:p.sig, nome:p.nome, pai, l:[], fixo:true, doPortal:true}; else if(!un[p.sig].fixo){ un[p.sig].pai = pai; un[p.sig].fixo = true; un[p.sig].doPortal = true; } });
+    un[c.cadeia[c.cadeia.length-1].sig].l.push(c);
+  });
+  cen.filter(c=>!(c.cadeia && c.cadeia.length)).forEach(c=>{
     const partes = String(c.setor||'Sem setor').split(/\s*\/\s*(?=(?:Coordena|Diretoria|Superintend|N[uú]cleo|Assessoria|Ger[eê]ncia))/i).map(parteSetor), u = partes[partes.length-1], pai = partes.length>1 ? partes[partes.length-2].sig : (PAI_NC[u.sig]||'');
     partes.forEach((p,i)=>{ if(!un[p.sig]) un[p.sig] = {sig:p.sig, nome:p.nome, pai:i ? partes[i-1].sig : (PAI_NC[p.sig]||''), l:[]}; });
     if(!un[u.sig].pai && (pai || c.setor_pai)) un[u.sig].pai = pai || c.setor_pai;
     if(c.setor_pai && partes.length===1) un[u.sig].paiX = c.setor_pai;
     un[u.sig].l.push(c);
   });
-  Object.values(un).forEach(u=>{ if(u.paiX && un[u.paiX] && u.paiX!==u.sig) u.pai = u.paiX; delete u.paiX; });
+  Object.values(un).forEach(u=>{ if(u.paiX && !u.fixo && un[u.paiX] && u.paiX!==u.sig) u.pai = u.paiX; delete u.paiX; delete u.fixo; });
   if(!un.GAB && Object.values(un).some(u=>u.pai==='GAB')) un.GAB = {sig:'GAB', nome:'Gabinete SUBR', pai:'', l:[]};
   Object.values(un).forEach(u=>{ if(u.pai && !un[u.pai]) u.pai = ''; });
   return un;
@@ -6264,6 +6339,11 @@ function confirmarDepois(el, txt){
 }
 function modalContatoAg(id, pre){
   pre = pre || {};
+  if(id && String(id).startsWith('u-')){   /* tem login mas ainda não está na agenda: abre como contato novo já preenchido */
+    const v = agSubr().find(x=>x.id===id); if(!v || !editaTudoAg()) return;
+    const un = unidadesNC(agSubr().filter(x=>x.nivel==='central'));
+    return modalContatoAg('', {nivel:'central', nome:v.nome, email:v.email, ramal:v.ramal, sig:Object.values(un).find(u=>u.l.some(x=>x.id===id))?.sig});
+  }
   const c = id ? DB.agenda.find(x=>x.id===id) : null, nivel = c ? c.nivel : (pre.nivel||'central');
   if(c ? !podeEditarAg(c) : !editaTudoAg()) return;
   const so = c && !editaTudoAg();   /* a própria pessoa: só telefones, ramal e aniversário */
@@ -6271,10 +6351,10 @@ function modalContatoAg(id, pre){
   let corpo;
   if(nivel==='central'){
     const un0 = unidadesNC(agSubr().filter(x=>x.nivel==='central'));
-    const sigAtual = c ? Object.values(un0).find(u=>u.l.includes(c))?.sig : pre.sig;
-    const {html} = opcoesSetorNC(sigAtual);
+    const sigAtual = c ? Object.values(un0).find(u=>u.l.some(x=>x.id===c.id))?.sig : pre.sig;
+    const {html} = opcoesSetorNC(sigAtual), lig = c && agSubr().find(x=>x.id===c.id)?.do_portal, trava = so || lig, chefVis = c && (agSubr().find(x=>x.id===c.id)||{}).chefia;
     corpo = `<label class="field full" for="agf-nome">Nome<input type="text" id="agf-nome" name="nome" required maxlength="120" ${so?'disabled':''} value="${v('nome')}"></label>
-      <label class="field full" for="agf-setor">Setor<select id="agf-setor" name="sig" data-act="agf-setor" ${so?'disabled':''}>${html}<option value="__novo">+ Novo setor…</option></select></label>
+      <label class="field full" for="agf-setor">Setor<select id="agf-setor" name="sig" data-act="agf-setor" ${trava?'disabled':''}>${html}<option value="__novo">+ Novo setor…</option></select></label>
       <div class="agf-novo full" id="agf-novo" hidden>
         <label class="field" for="agf-sn">Nome do novo setor<input type="text" id="agf-sn" name="setor_nome" maxlength="140" placeholder="Ex.: Coordenação de …"></label>
         <label class="field" for="agf-ss">Sigla<input type="text" id="agf-ss" name="setor_sigla" maxlength="20" placeholder="Ex.: CXYZ"></label>
@@ -6283,7 +6363,8 @@ function modalContatoAg(id, pre){
       <label class="field" for="agf-email">E-mail<input type="text" id="agf-email" name="email" type="email" maxlength="120" value="${v('email')}" ${so?'disabled title="É o seu login: só a administração ou a chefia muda"':''}></label>
       <label class="field" for="agf-masp">MASP<input type="text" id="agf-masp" name="masp" maxlength="20" ${so?'disabled':''} value="${v('masp')}"></label>
       <label class="field" for="agf-niver">Aniversário (dia/mês)<input type="text" id="agf-niver" name="aniversario" maxlength="5" pattern="\\d{2}/\\d{2}" placeholder="dd/mm" value="${v('aniversario')}"></label>
-      <label class="check full"><input type="checkbox" name="chefia" ${so?'disabled':''} ${c && ehChefiaNC(c) ? 'checked' : ''}> É a chefia do setor</label>`;
+      <label class="check full"><input type="checkbox" name="chefia" ${so?'disabled':''} ${c && (lig ? chefVis==='SIM' : ehChefiaNC(c)) ? 'checked' : ''}> É a chefia do setor</label>
+      ${lig&&!so?`<input type="hidden" name="lig" value="1"><p class="note full">O setor vem de <b>Pessoas e acessos</b> (a unidade do login). Para mudar de setor, ajuste lá.</p>`:''}`;
   } else {
     const regs = regionaisAgenda(), regAtual = c ? chaveReg(c.regional) : pre.k;
     corpo = `<label class="field full" for="agf-nome">Nome<input type="text" id="agf-nome" name="nome" required maxlength="120" ${so?'disabled':''} value="${v('nome')}"></label>
@@ -6372,8 +6453,10 @@ function salvarContatoAg(f, fd){
     if(fd.sig==='__novo'){
       const nome = (fd.setor_nome||'').trim(), sig = (fd.setor_sigla||'').trim().toUpperCase().replace(/[^A-Z0-9/-]/g,'');
       c.setor = `${nome} (${sig})`; c.setor_pai = fd.setor_pai || ''; voltar = sig;
-    } else { const un = unidadesNC(agSubr().filter(x=>x.nivel==='central' && x!==c)); const cs = canonSetor(un, fd.sig); if(cs.setor){ c.setor = cs.setor; c.setor_pai = cs.pai; } voltar = fd.sig; }
-    const quer = fd.chefia ? 'SIM' : 'NÃO'; if(ehChefiaNC(c) !== (quer==='SIM')) c.chefia = quer;
+    } else { const un = unidadesNC(agSubr().filter(x=>x.nivel==='central' && x.id!==c.id)); const cs = canonSetor(un, fd.sig); if(cs.setor){ c.setor = cs.setor; c.setor_pai = cs.pai; } voltar = fd.sig; }
+    const quer = fd.chefia ? 'SIM' : 'NÃO';
+    if(fd.lig){ const vis = agSubr().find(x=>x.id===c.id); if(vis && vis.chefia!==quer){ c.chefia_ag = quer; c.chefia = quer; } }
+    else if(ehChefiaNC(c) !== (quer==='SIM')) c.chefia = quer;
   } else {
     const r = regionaisAgenda().find(x=>x.k===fd.regional); if(r){ c.regional = r.nome; c.regional_tipo = r.tipo || c.regional_tipo || ''; }
     c.sigla = fd.sigla; c.cargo = fd.sigla==='DIR' ? 'Dirigente regional de saúde' : ((SIGLAS_URS[fd.sigla]||{}).nome||fd.sigla);
@@ -6382,7 +6465,7 @@ function salvarContatoAg(f, fd){
   }
   if(voltar) AG.ncAbertos.add(voltar);
   salvar(); fechar(); const y = window.scrollY; render(); window.scrollTo(0,y);
-  toast(id ? `${c.nome.split(' ')[0]} atualizado(a).` : `${c.nome.split(' ')[0]} incluído(a).`);
+  toast(id ? `${c.nome.split(' ')[0]} atualizado(a).` : `${c.nome.split(' ')[0]} incluído(a).${nivel==='central'&&chefiaAg()?' Se precisar de acesso ao portal, clique em Solicitar login.':''}`);
 }
 function pessoaNC(c){
   const adm = editaTudoAg();
@@ -6407,12 +6490,12 @@ function cartaoSetorNC(un, u){
   const ch = u.l.filter(ehChefiaNC), eq = u.l.filter(c=>!ehChefiaNC(c)).sort((a,b)=>a.nome.localeCompare(b.nome,'pt')), ab = AG.ncAbertos.has(u.sig), adm = editaTudoAg();
   const linha = (c)=>`<div class="ag-linha"><span class="ag-av" style="--ac:#5b5fc7">${esc(iniciaisAg(c.nome))}</span><div class="ag-linha-t"><b>${esc(c.nome)}</b><div class="ag-fones">${fones(c)}</div>${acoesContato(c)}</div>${adm?`<span class="nc-adm"><button class="nc-mini" data-act="ag-editar" data-v="${c.id}">Editar</button><button class="nc-mini" data-act="ag-chefia" data-v="${c.id}" title="Marcar como chefia do setor">Chefia</button></span>`:podeEditarAg(c)?`<span class="nc-adm">${editAg(c)}</span>`:''}</div>`;
   return `<article class="ag-reg nc-card${ab?' aberto':''}" id="nc-${esc(u.sig)}">
-    <header class="ag-reg-h"><span class="ag-tipo nc-t">${esc(nomeSigNC(u))}</span><h3>${esc(u.nome)}</h3>${editaTudoAg()&&u.sig!=='GAB'?`<button class="nc-mini nc-ren" data-act="ag-renomear" data-v="${esc(u.sig)}" title="Mudar o nome ou a sigla deste setor">Renomear</button>`:''}</header>
+    <header class="ag-reg-h"><span class="ag-tipo nc-t">${esc(nomeSigNC(u))}</span><h3>${esc(u.nome)}</h3>${editaTudoAg()&&u.sig!=='GAB'&&!u.doPortal?`<button class="nc-mini nc-ren" data-act="ag-renomear" data-v="${esc(u.sig)}" title="Mudar o nome ou a sigla deste setor">Renomear</button>`:''}</header>
     ${ch.length?ch.map(c=>`<div class="ag-dir"><span class="ag-av g" style="--ac:#1f4e6b">${esc(iniciaisAg(c.nome))}</span><div class="ag-linha-t"><b>${esc(c.nome)}</b><span class="note">${esc(rotuloChefia(u,c))}</span><div class="ag-fones">${fones(c)}</div>${acoesContato(c)}</div>${adm?`<span class="nc-adm"><button class="nc-mini" data-act="ag-editar" data-v="${c.id}">Editar</button></span>`:''}</div>`).join('')
       : `<p class="note nc-semch">Chefia a confirmar${adm?' — abra a equipe e marque quem é.':''}</p>`}
-    ${eq.length?botaoEquipeNC(u, eq.length, ab) : (adm&&!ab?`<button class="ag-reg-abrir" data-act="nc-abrir" data-v="${esc(u.sig)}">Incluir pessoa</button>`:'')}
+    ${eq.length?botaoEquipeNC(u, eq.length, ab) : ''}
     ${ab&&eq.length?`<div class="ag-coords">${eq.map(linha).join('')}</div>`:''}
-    ${ab&&adm?`<button class="ag-reg-novo" data-act="ag-novo" data-n="central" data-v="${esc(u.sig)}">+ Pessoa neste setor</button>`:''}
+    ${adm?`<button class="ag-reg-novo" data-act="ag-novo" data-n="central" data-v="${esc(u.sig)}">+ Nova pessoa</button>`:''}
   </article>`;
 }
 /* Cartão largo: a autoridade do setor no topo, a equipe dela e, dentro, os setores ligados como cartões menores */
@@ -6421,13 +6504,13 @@ function cartaoGrandeNC(un, g){
   const dentro = g.cards.slice(1), total = g.cards.reduce((n,c)=>n+c.l.length,0);
   const linha = (c)=>`<div class="ag-linha"><span class="ag-av" style="--ac:#5b5fc7">${esc(iniciaisAg(c.nome))}</span><div class="ag-linha-t"><b>${esc(c.nome)}</b><div class="ag-fones">${fones(c)}</div>${acoesContato(c)}</div>${adm?`<span class="nc-adm"><button class="nc-mini" data-act="ag-editar" data-v="${c.id}">Editar</button><button class="nc-mini" data-act="ag-chefia" data-v="${c.id}" title="Marcar como chefia do setor">Chefia</button></span>`:podeEditarAg(c)?`<span class="nc-adm">${editAg(c)}</span>`:''}</div>`;
   return `<section class="nc-grande" id="nc-g-${esc(u.sig)}">
-    <header class="nc-gr-h"><span class="ag-tipo nc-t">${esc(nomeSigNC(u))}</span><div><h2>${esc(u.nome)}${editaTudoAg()&&u.sig!=='GAB'?` <button class="nc-mini nc-ren" data-act="ag-renomear" data-v="${esc(u.sig)}" title="Mudar o nome ou a sigla deste setor">Renomear</button>`:''}</h2><span class="note">${g.caminho.length?`${g.caminho.map(x=>esc(nomeSigNC(x))).join(' › ')} › ${esc(nomeSigNC(u))} · `:''}${total} pessoa${total>1?'s':''}</span></div></header>
+    <header class="nc-gr-h"><span class="ag-tipo nc-t">${esc(nomeSigNC(u))}</span><div><h2>${esc(u.nome)}${editaTudoAg()&&u.sig!=='GAB'&&!u.doPortal?` <button class="nc-mini nc-ren" data-act="ag-renomear" data-v="${esc(u.sig)}" title="Mudar o nome ou a sigla deste setor">Renomear</button>`:''}</h2><span class="note">${g.caminho.length?`${g.caminho.map(x=>esc(nomeSigNC(x))).join(' › ')} › ${esc(nomeSigNC(u))} · `:''}${total} pessoa${total>1?'s':''}</span></div></header>
     <div class="nc-azul">
       ${ch.length?ch.map(c=>`<div class="nc-chefe-g"><span class="ag-av g" style="--ac:#1f4e6b">${esc(iniciaisAg(c.nome))}</span><div class="ag-linha-t"><span class="nc-rot">${esc(rotuloChefia(u,c))}</span><b>${esc(c.nome)}</b><div class="ag-fones">${fones(c)}</div>${acoesContato(c)}</div>${adm?`<span class="nc-adm"><button class="nc-mini" data-act="ag-editar" data-v="${c.id}">Editar</button></span>`:''}</div>`).join('')
         : `<p class="note nc-semch">Chefia a confirmar${adm?' — abra a equipe e marque quem é.':''}</p>`}
       ${eq.length?`<div class="nc-gr-eq">${botaoEquipeNC(u, eq.length, ab, u.sig==='GAB'?'Equipe do Gabinete':'Equipe da '+esc(nomeSigNC(u)))}</div>`:''}
       ${ab&&eq.length?`<div class="ag-coords nc-gr-lista">${eq.map(linha).join('')}</div>`:''}
-      ${adm&&(ab||!eq.length)?`<button class="ag-reg-novo" data-act="ag-novo" data-n="central" data-v="${esc(u.sig)}">+ Pessoa neste setor</button>`:''}
+      ${adm?`<button class="ag-reg-novo" data-act="ag-novo" data-n="central" data-v="${esc(u.sig)}">+ Nova pessoa</button>`:''}
       ${dentro.length?`<div class="nc-gr-dentro">${dentro.map(c=>cartaoSetorNC(un,c)).join('')}</div>`:''}
     </div>
   </section>`;
@@ -6459,7 +6542,7 @@ function modalSetorNC(sig){
       ${editaTudoAg()?`<span class="nc-adm"><button class="nc-mini" data-act="ag-editar" data-v="${c.id}">Editar</button><button class="nc-mini on" data-act="ag-chefia" data-v="${c.id}" data-s="${esc(sig)}" title="Tirar a marca de chefia">Chefia ✓</button></span>`:''}</div>`).join('')
       : `<p class="nc-sem">Chefia não informada na planilha.${ehAdmin()?' Marque abaixo quem é.':''}</p>`}
     ${eq.length?`<div class="org-rotulo" style="margin:16px 0 4px">Equipe · ${eq.length}</div><div class="nc-equipe">${eq.map(c=>pessoaNC(c).replace('data-act="ag-chefia"', `data-s="${esc(sig)}" data-act="ag-chefia"`)).join('')}</div>`:''}
-    <div class="actions">${editaTudoAg()?`<button class="btn" data-act="ag-novo" data-n="central" data-v="${esc(sig)}">+ Pessoa neste setor</button><span style="flex:1"></span>`:''}<button class="btn" data-act="fechar">Fechar</button></div>`, 'nc-modal');
+    <div class="actions">${editaTudoAg()?`<button class="btn" data-act="ag-novo" data-n="central" data-v="${esc(sig)}">+ Nova pessoa</button><span style="flex:1"></span>`:''}<button class="btn" data-act="fechar">Fechar</button></div>`, 'nc-modal');
 }
 const MESES_AG = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 function niverMes(cen){
@@ -7947,11 +8030,16 @@ document.addEventListener('click', (ev)=>{
   if(a==='nc-abrir'){ AG.ncAbertos.has(v) ? AG.ncAbertos.delete(v) : AG.ncAbertos.add(v); const y = window.scrollY; render(); window.scrollTo(0,y); return; }
   if(a==='nc-todos'){ const un = unidadesNC(agSubr().filter(c=>c.nivel==='central')); AG.ncAbertos = v==='1' ? new Set(Object.keys(un)) : new Set(); const y = window.scrollY; render(); window.scrollTo(0,y); return; }
   if(a==='nc-ir'){ const c = document.getElementById('nc-'+v); if(c){ c.scrollIntoView({behavior:'smooth', block:'start'}); c.classList.add('destaque'); setTimeout(()=>c.classList.remove('destaque'), 1600); } return; }
-  if(a==='ag-chefia'){ if(!editaTudoAg()) return; const c = DB.agenda.find(x=>x.id===v); if(c){ c.chefia = ehChefiaNC(c) ? 'NÃO' : 'SIM'; c.editado = 'SIM'; salvar(); const y = window.scrollY; render(); window.scrollTo(0,y); if(el.dataset.s) modalSetorNC(el.dataset.s); toast(`${c.nome.split(' ')[0]} ${c.chefia==='SIM'?'marcado(a) como chefia':'sem a marca de chefia'}`); } return; }
+  if(a==='ag-chefia'){ if(!editaTudoAg()) return; const vis = agSubr().find(x=>x.id===v); let c = DB.agenda.find(x=>x.id===v);
+    if(!c && vis && vis.so_portal){ c = {id:novoId('ag'), nivel:'central', fonte:'portal', nome:vis.nome, email:vis.email, ramal:vis.ramal||'', setor:vis.setor, setor_pai:'', sigla:'NC', cargo:'', regional:'', regional_tipo:'', telefone:'', celular:'', voip:'', email_setor:'', sei:''}; DB.agenda.push(c); }
+    if(c && vis && vis.do_portal){ c.chefia_ag = vis.chefia==='SIM' ? 'NÃO' : 'SIM'; c.chefia = c.chefia_ag; c.editado = 'SIM'; salvar(); const y = window.scrollY; render(); window.scrollTo(0,y); if(el.dataset.s) modalSetorNC(el.dataset.s); toast(`${c.nome.split(' ')[0]} ${c.chefia_ag==='SIM'?'marcado(a) como chefia':'sem a marca de chefia'}`); return; }
+    if(c){ c.chefia = ehChefiaNC(c) ? 'NÃO' : 'SIM'; c.editado = 'SIM'; salvar(); const y = window.scrollY; render(); window.scrollTo(0,y); if(el.dataset.s) modalSetorNC(el.dataset.s); toast(`${c.nome.split(' ')[0]} ${c.chefia==='SIM'?'marcado(a) como chefia':'sem a marca de chefia'}`); } return; }
   if(a==='nc-setor'){ modalSetorNC(v); return; }
   if(a==='ag-editar'){ modalContatoAg(v); return; }
   if(a==='ag-renomear'){ modalRenomearSetorNC(v); return; }
   if(a==='pl-buckets'){ modalBucketsPlanner(); return; }
+  if(a==='ag-pedir-login'){ modalPedirLogin(v); return; }
+  if(a==='pl-login-feito'){ if(!ehAdmin() || NUVEM.verComo) return; const p = (DB.pedidos_login||[]).find(x=>x.id===v); if(p){ p.status = 'feito'; p.feito_em = agoraStr(); salvar(); render(); toast('Pedido marcado como feito.'); } return; }
   if(a==='ag-novo'){ const n = el.dataset.n; modalContatoAg(null, n==='central' ? {nivel:'central', sig:v||''} : {nivel:'regional', k:v, sigla:'AGRE'}); return; }
   if(a==='ag-remover'){ if(!editaTudoAg()) return; const c = DB.agenda.find(x=>x.id===v); if(c && confirmarDepois(el, 'Clique de novo para tirar')){ c.removido = 'SIM'; c.editado = 'SIM'; salvar(); fechar(); const y = window.scrollY; render(); window.scrollTo(0,y); toast(`${c.nome.split(' ')[0]} saiu da agenda.`); } return; }
   if(a==='ag-reg-abrir'){ AG.regAbertas.has(v) ? AG.regAbertas.delete(v) : AG.regAbertas.add(v); const y = window.scrollY; render(); window.scrollTo(0,y); return; }
@@ -8347,6 +8435,7 @@ document.addEventListener('submit', (ev)=>{
   if(tipo==='agenda'){ salvarContatoAg(f, fd); return; }
   if(tipo==='ag-renomear'){ renomearSetorNC(f.dataset.v, fd); return; }
   if(tipo==='pl-buckets'){ salvarBucketsPlanner(fd); return; }
+  if(tipo==='pedir-login'){ salvarPedidoLogin(f, fd); return; }
   if(tipo==='contato'){ if(!guardaLGPD([fd.nome, fd.area, fd.assunto])) return;
     const pids = new FormData(f).getAll('pastas');
     const dados = {unidade_id:f.dataset.u,pasta_id:pids[0]||'',pasta_ids:pids,nome:fd.nome.trim(),area:fd.area.trim(),assunto:fd.assunto.trim(),email:fd.email.trim(),telefone:fd.telefone.trim(),agenda_id:f.dataset.ag||''};
