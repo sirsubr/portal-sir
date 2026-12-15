@@ -4487,12 +4487,12 @@ function viewPauta(){
   const dirs = [...new Set(res.map(r=>r.g.dir))];
   const encs = [...new Set(ab.flatMap(e=>String(e.encaminhamento||'').split(',').map(x=>x.trim()).filter(Boolean)))].sort();
   return `<div class="head"><div><div class="eyebrow">${ehSuper()?'Superintendência · reunião de segunda':'Reunião de despacho'}</div><h1>Planner da ${esc(sg)}</h1>
-      <p>Todas as ${ab.length} demandas abertas${ehSuper()?' das diretorias':''}, com as cores do painel. Escreva ou fale a atualização de cada uma durante a reunião. ${modoPlanner()==='auto'?`Ela vai sozinha para as Notas do card no Planner como "[${esc(sg)} ${fmt(UI.reuniao)}]".`:'Ela fica no portal; você revisa em "Para o Planner" antes de ir para o card.'}</p></div>
+      <p>Todas as ${ab.length} demandas abertas${ehSuper()?' das diretorias':''}, com as cores do painel. Escreva ou fale a atualização de cada uma durante a reunião. ${modoPlanner()==='auto'?`Ela vai sozinha para as Notas do card no Planner como "[${esc(sg)} ${fmt(UI.reuniao)}]".`:`Ela fica no portal; ${ehSuper()?'você revisa em "Para o Planner" antes de ir para o card.':'só a superintendência leva ao Planner.'}`}</p></div>
     <div class="toolbar">${ehSuper()?'<button class="btn" data-act="pl-exportar">Trazer do Planner (Excel)</button><button class="btn" data-act="ac-abrir">Atualizações do chat</button>':''}<label class="field pz-data" for="pz-reuniao">Data da reunião<input type="date" id="pz-reuniao" data-act="pz-reuniao" value="${UI.reuniao}"></label>${ehAdmin()||NUVEM.verComo?'':'<button class="btn ghost" data-act="tour-tela" data-v="planner" title="Um passeio só por esta tela">Passeio desta tela</button>'}</div></div>
   <div class="pz-acoes">
 
     <button class="btn" data-act="pz-excel">Baixar Painel em Excel</button>
-    <button class="btn" data-act="pz-prompt">Lançar no Planner (Claude no Chrome)</button>
+    ${ehSuper()?'<button class="btn" data-act="pz-prompt">Lançar no Planner (Claude no Chrome)</button>':''}
     <button class="btn" data-act="reu-atas">Atas (${atasVisiveis().length})</button>
 
     <span class="pz-status"><span class="pill ${regsReuniao?'ok':'muted'}">${regsReuniao} atualizaç${regsReuniao===1?'ão':'ões'} na reunião de ${ddmm(UI.reuniao)}</span>${naFila?` <span class="pill warn">${naFila} indo para o Planner</span>`:''}${retidosPlanner().length?` <button class="pill warn pill-btn" data-act="pl-ir">${retidosPlanner().length} para revisar antes do Planner</button>`:''}</span>
@@ -7877,7 +7877,7 @@ document.addEventListener('click', (ev)=>{
   if(a==='pl-exportar'){ if(ehAdmin() || ehSuper()) modalExportPlanner(); return; }
   if(a==='pz-comentarios'){ if(ehAdmin()) modalComentarios(); return; }
   if(a==='pz-excel') return exportarPainel();
-  if(a==='pz-prompt') return modalPrompt();
+  if(a==='pz-prompt'){ if(ehSuper()) modalPrompt(); return; }
   if(a==='pz-filtra'){ const [d,c] = String(v).split('|'); PZ.fDir=''; PZ.fCoord = `${d}|${c}`; render(); setTimeout(()=>document.querySelector('.pz-filtros')?.scrollIntoView({behavior:'smooth'}), 50); return; }
   if(a==='pz-limpar'){ Object.assign(PZ, {fDir:'', fCoord:'', fCor:'', fEnc:'', busca:'', soPendentes:false}); render(); return; }
   if(a==='pz-registrar') return registrarPauta(el.dataset.id);
