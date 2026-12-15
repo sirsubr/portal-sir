@@ -3987,7 +3987,10 @@ const DIAS_SEM = ['domingo','segunda','terça','quarta','quinta','sexta','sábad
 const diaSemana = (d)=>DIAS_SEM[new Date(d+'T12:00:00').getDay()];
 const ITENS_LEMBRETE = {agenda:'Minha agenda do dia', prazos:'Prazos das minhas entregas (atrasadas, hoje e amanhã)', avisos:'Na hora, quando me atribuírem uma entrega ou me marcarem com @'};
 const HORARIOS = ['06:30','07:00','07:30','08:00','08:30','09:00'];
-const lembreteDe = (u)=>Object.assign({ativo:false, horario:'07:30', dias:'uteis', itens:['agenda','prazos','avisos'], consentido_em:'', revogado_em:''}, u.lembrete||{});
+const lembreteDe = (u)=>{ const l = Object.assign({ativo:false, canal:'teams', horario:'07:30', dias:'uteis', itens:['agenda','prazos','avisos'], consentido_em:'', revogado_em:''}, u.lembrete||{}); if(!WHATSAPP_LIGADO) l.canal = 'teams'; return l; };
+/* WhatsApp deixado de lado (dez/2026): o lembrete vai só pelo Teams. O código fica, desligado, se um dia voltar. */
+const WHATSAPP_LIGADO = false;
+const nomeCanal = (c)=>c==='whatsapp' && WHATSAPP_LIGADO ? 'WhatsApp' : 'Teams';
 const fonteDe = (uid)=>DB.agenda_fontes.find(f=>f.usuario_id===uid);
 const compromissosDe = (uid, dia)=>DB.compromissos.filter(c=>c.usuario_id===uid && c.data===dia).sort((a,b)=>(a.hora_inicio||'00:00').localeCompare(b.hora_inicio||'00:00'));
 const enviosWA = ()=>ehDiretora() ? DB.envios_whatsapp.filter(x=>x.usuario_id===EU().id || podeVer(DB.usuarios.find(u=>u.id===x.usuario_id)?.unidade_id)) : DB.envios_whatsapp.filter(x=>x.usuario_id===EU().id);
@@ -4079,9 +4082,9 @@ function viewMeuDia(){
     <section class="panel"><div class="panel-h"><h2>Prazos</h2><span>Atrasadas, hoje e amanhã</span></div>
       ${d.prazos.length ? `<div class="rows">${d.prazos.map(e=>`<button class="row" data-act="abrir" data-id="${e.id}" style="--cc:${corDe(e.unidade_id)}"><span class="bar6"></span><span><span class="t">${esc(e.titulo)}</span><span class="s" style="display:block">${esc(U(e.unidade_id).sigla)} · ${esc(P(e.pasta_id)?.nome||'Sem pasta')}</span></span><span class="pill ${e.prazo<hoje?'crit':e.prazo===hoje?'warn':'muted'}">${rotuloPrazo(e, hoje, d.amanha)}</span></button>`).join('')}</div>` : '<div class="vazio-box">Nenhuma entrega sua vence hoje ou amanhã.</div>'}
       <div class="painel-rodape">${d.avisos ? `<span>Você tem <b>${d.avisos}</b> aviso${d.avisos===1?'':'s'} não lido${d.avisos===1?'':'s'}.</span><button class="btn small" data-act="sino">Ver avisos</button>` : '<span class="note">Nenhum aviso novo.</span>'}</div></section>
-    <section class="panel wa-card"><div class="panel-h"><h2><span class="wa-ico" aria-hidden="true">${waIco}</span>Lembrete no WhatsApp</h2>${lem.ativo?'<span class="pill ok">Ligado</span>':'<span class="pill muted">Desligado</span>'}</div>
-      ${lem.ativo ? `<dl class="wa-dl"><div><dt>Quando</dt><dd>Todo ${lem.dias==='uteis'?'dia útil':'dia'} às <b class="num">${esc(lem.horario)}</b></dd></div><div><dt>Número</dt><dd class="num">${esc(eu.telefone||'sem telefone')}</dd></div><div><dt>Inclui</dt><dd>${lem.itens.map(k=>ITENS_LEMBRETE[k].split(' (')[0].replace(/^Na hora, /,'na hora: ').replace(/^Minha /,'').replace(/^Prazos das minhas /,'prazos das ')).join(' · ')}</dd></div></dl>`
-        : '<p class="note">Opcional. Se ligar, você recebe de manhã a agenda do dia e os prazos das suas entregas, e pode receber na hora quando alguém te atribuir uma entrega ou te marcar com @.</p>'}
+    <section class="panel wa-card"><div class="panel-h"><h2>${lem.canal==='whatsapp'?`<span class="wa-ico" aria-hidden="true">${waIco}</span>`:''}Lembrete da manhã</h2>${lem.ativo?'<span class="pill ok">Ligado</span>':'<span class="pill muted">Desligado</span>'}</div>
+      ${lem.ativo ? `<dl class="wa-dl"><div><dt>Quando</dt><dd>Todo ${lem.dias==='uteis'?'dia útil':'dia'} às <b class="num">${esc(lem.horario)}</b></dd></div><div><dt>Por</dt><dd>${lem.canal==='whatsapp'?`WhatsApp · <span class="num">${esc(eu.telefone||'sem telefone')}</span>`:'Teams (no seu e-mail institucional)'}</dd></div><div><dt>Inclui</dt><dd>${lem.itens.filter(k=>WHATSAPP_LIGADO || k!=='avisos').map(k=>ITENS_LEMBRETE[k].split(' (')[0].replace(/^Na hora, /,'na hora: ').replace(/^Minha /,'').replace(/^Prazos das minhas /,'prazos das ')).join(' · ')}</dd></div></dl>`
+        : '<p class="note">Opcional. Se ligar, você recebe de manhã, no Teams, a agenda do dia e os prazos das suas entregas.</p>'}
       <div class="painel-rodape"><button class="btn small" data-act="lembrete-previa">Ver como fica</button><button class="btn small ${lem.ativo?'':'primary'}" data-act="lembrete-config">${lem.ativo?'Ajustar':'Ligar lembretes'}</button></div></section>
   </div>
   ${(()=>{ const minhas = DB.entregas.filter(e=>e.status!=='concluida' && atribuidosDe(e.id).includes(eu.id)).sort((a,b)=>(a.prazo||'9999').localeCompare(b.prazo||'9999'));
@@ -4118,26 +4121,29 @@ function modalCompromisso(id){
 /* ---------- Lembretes: só a própria pessoa liga ou desliga ---------- */
 function modalLembrete(){
   const eu = EU(), lem = lembreteDe(eu), fonte = fonteDe(eu.id);
-  modal(`<div class="modal-h"><div><div class="eyebrow">Opcional</div><h2>Lembretes no WhatsApp</h2><p class="note">Uma mensagem de manhã com o seu dia. Você liga e desliga quando quiser.</p></div>${xBtn}</div>
+  modal(`<div class="modal-h"><div><div class="eyebrow">Opcional</div><h2>Lembrete da manhã</h2><p class="note">Uma mensagem de manhã com o seu dia, no Teams. Você liga e desliga quando quiser.</p></div>${xBtn}</div>
     <form data-form="lembrete" style="display:flex;flex-direction:column;gap:14px">
-      <label class="check-linha"><input type="checkbox" name="ativo" id="lb-ativo" ${lem.ativo?'checked':''}><span><b>Quero receber os lembretes no WhatsApp</b><small>Autorizo o Portal ${esc(U(CONFIG.raiz).sigla)} a usar meu telefone para enviar o resumo do meu dia de trabalho. Posso cancelar a qualquer momento aqui ou respondendo SAIR.</small></span></label>
+      <label class="check-linha"><input type="checkbox" name="ativo" id="lb-ativo" ${lem.ativo?'checked':''}><span><b>Quero receber o lembrete da manhã</b><small>Autorizo o Portal ${esc(U(CONFIG.raiz).sigla)} a me enviar o resumo do meu dia de trabalho pelo canal que eu escolher. Posso cancelar a qualquer momento aqui.</small></span></label>
+      ${WHATSAPP_LIGADO?`<fieldset class="field-set"><legend>Por onde</legend>
+        <label class="check-linha"><input type="radio" name="canal" value="teams" ${lem.canal!=='whatsapp'?'checked':''}><span><b>Teams</b> (padrão)<small>Chega no seu Teams, pelo e-mail institucional. Fica no ambiente da SES.</small></span></label>
+        <label class="check-linha"><input type="radio" name="canal" value="whatsapp" ${lem.canal==='whatsapp'?'checked':''}><span><b>WhatsApp</b><small>Chega no seu celular, pelo número oficial do portal. Precisa do seu WhatsApp com DDD. Dá para receber também os avisos na hora (atribuições e @).</small></span></label></fieldset>`:'<input type="hidden" name="canal" value="teams"><p class="note">Chega no seu <b>Teams</b>, pelo e-mail institucional.</p>'}
       <div class="form-2">
-        <label class="field" for="lb-tel">WhatsApp<input type="tel" id="lb-tel" name="telefone" value="${esc(eu.telefone||'')}" placeholder="(31) 99999-0000" autocomplete="tel"></label>
+        ${WHATSAPP_LIGADO?`<label class="field" for="lb-tel">WhatsApp (só se escolher WhatsApp)<input type="tel" id="lb-tel" name="telefone" value="${esc(eu.telefone||'')}" placeholder="(31) 99999-0000" autocomplete="tel"></label>`:''}
         <label class="field" for="lb-hora">Horário<select id="lb-hora" name="horario">${HORARIOS.map(h=>`<option ${lem.horario===h?'selected':''}>${h}</option>`).join('')}</select></label>
       </div>
       <fieldset class="field-set"><legend>Dias</legend><label class="check-linha"><input type="radio" name="dias" value="uteis" ${lem.dias!=='todos'?'checked':''}><span>Só em dias úteis</span></label><label class="check-linha"><input type="radio" name="dias" value="todos" ${lem.dias==='todos'?'checked':''}><span>Todos os dias</span></label></fieldset>
-      <fieldset class="field-set"><legend>O que mandar</legend>${Object.entries(ITENS_LEMBRETE).map(([k,t])=>`<label class="check-linha"><input type="checkbox" name="itens" value="${k}" ${lem.itens.includes(k)?'checked':''}><span>${t}</span></label>`).join('')}</fieldset>
+      <fieldset class="field-set"><legend>O que mandar</legend>${Object.entries(ITENS_LEMBRETE).filter(([k])=>WHATSAPP_LIGADO || k!=='avisos').map(([k,t])=>`<label class="check-linha"><input type="checkbox" name="itens" value="${k}" ${lem.itens.includes(k)?'checked':''}><span>${t}</span></label>`).join('')}</fieldset>
       <label class="field" for="lb-ics">Link iCal da sua agenda (opcional)<input type="url" id="lb-ics" name="ics" value="${esc(fonte?.url||'')}" placeholder="https://outlook.office365.com/owa/calendar/…/calendar.ics"></label>
-      <p class="lgpd-line">O link fica guardado só para você e para o robô dos lembretes. A mensagem leva só horários e títulos dos compromissos e das entregas e passa pelos servidores do WhatsApp (Meta). ${lem.consentido_em?`Consentimento dado em ${esc(lem.consentido_em.split(' ').map((x,i)=>i?x:fmt(x)).join(' às '))}.`:''}</p>
+      <p class="lgpd-line">O link fica guardado só para você e para o robô dos lembretes. A mensagem leva só horários e títulos dos compromissos e das entregas. Ela chega pelo Teams e fica no ambiente Microsoft da SES. ${lem.consentido_em?`Consentimento dado em ${esc(lem.consentido_em.split(' ').map((x,i)=>i?x:fmt(x)).join(' às '))}.`:''}</p>
       <div class="actions"><button type="button" class="btn" data-act="lembrete-previa" style="margin-right:auto">Ver como fica</button><button type="button" class="btn" data-act="fechar">Cancelar</button><button type="submit" class="btn primary">Salvar</button></div>
     </form>`);
 }
 function modalPreviaLembrete(){
   const eu = EU(), {texto} = montarLembrete(eu, hojeISO()), lem = lembreteDe(eu);
-  modal(`<div class="modal-h"><div><div class="eyebrow">Prévia de hoje</div><h2>Lembrete no WhatsApp</h2><p class="note">${lem.ativo?`Chega sozinho às ${esc(lem.horario)} pelo número oficial do Portal.`:'Os lembretes estão desligados. Esta é só uma prévia.'}</p></div>${xBtn}</div>
+  modal(`<div class="modal-h"><div><div class="eyebrow">Prévia de hoje</div><h2>Lembrete da manhã</h2><p class="note">${lem.ativo?`Chega sozinho às ${esc(lem.horario)} pelo ${nomeCanal(lem.canal)}.`:'O lembrete está desligado. Esta é só uma prévia.'}</p></div>${xBtn}</div>
     <div class="wa-tela"><div class="wa-bolha">${esc(texto).replace(/\n/g,'<br>')}<span class="wa-hora num">${esc(lem.horario)}</span></div></div>
-    <p class="note">Dá para mandar a prévia para você mesmo(a) pelo seu WhatsApp e ver como fica no celular.</p>
-    <div class="actions"><button type="button" class="btn" data-act="copiar-texto" data-v="lembrete">Copiar</button><button type="button" class="btn primary" data-act="lembrete-teste">Mandar para mim no WhatsApp</button></div>`);
+    ${lem.canal==='whatsapp'?'<p class="note">Dá para mandar a prévia para você mesmo(a) pelo seu WhatsApp e ver como fica no celular.</p>':''}
+    <div class="actions"><button type="button" class="btn" data-act="copiar-texto" data-v="lembrete">Copiar</button>${lem.canal==='whatsapp'?'<button type="button" class="btn primary" data-act="lembrete-teste">Mandar para mim no WhatsApp</button>':''}</div>`);
 }
 
 /* ---------- Aviso a uma pessoa (assistente ou entrega) ---------- */
@@ -6549,7 +6555,7 @@ const FAQ_PORTAL = [
   {k:['anex','docu','arqu','link','shar','driv','subi'], t:'Anexar um documento', h:'Abra a pasta e, em <b>Documentos</b>, escreva o nome, cole o link (SharePoint, Drive, site) ou escolha o arquivo, e clique em <b>Adicionar</b>. Até 10 MB. Nunca anexe documento com dados de pacientes ou CPF.'},
   {k:['senh','esqu','login','entr','acess'], t:'Senha e acesso', h:'Esqueceu a senha? Na tela de entrar, escreva o seu e-mail e clique em <b>Esqueci a senha</b>: chega um e-mail do Portal SIR para criar outra (olhe também o lixo eletrônico). Para sair, use <b>Sair</b>, no alto à direita.'},
   {k:['agen','outl','goog','cale','comp','ical'], t:'Trazer a sua agenda', h:'Em <b>Meu dia</b>, no quadro <b>Trazer a agenda do Outlook ou do Google</b>, cole o link ICS (Outlook) ou o endereço secreto iCal (Google). O portal lê os próximos 3 meses e atualiza sozinho uma vez por dia.'},
-  {k:['lemb','what','zap','mens'], t:'Lembrete no WhatsApp', h:'Em <b>Meu dia</b>, no quadro do lembrete, clique em <b>Ajustar</b> para escolher o horário e o número. <b>Ver como fica</b> mostra a mensagem antes.'},
+  {k:['lemb','what','zap','mens','teams'], t:'Lembrete da manhã', h:'Em <b>Meu dia</b>, no quadro do lembrete, clique em <b>Ajustar</b> para escolher o horário e o que receber. Chega pelo Teams. <b>Ver como fica</b> mostra a mensagem antes.'},
   {k:['atri','resp','dist','passa','pess','equi'], t:'Atribuir alguém a uma entrega', h:'Quem atribui é a coordenação: abra a entrega e escolha a pessoa em <b>Atribuir pessoa da equipe</b>. A pessoa recebe aviso no sininho e a entrega aparece no Meu dia dela. Quem é da equipe vê só as entregas em que está atribuído(a).'},
   {k:['come','marc','menc','avis','escr','histo','conv'], t:'Comentar e marcar alguém', h:'Abra a entrega e escreva no <b>Histórico</b>. Para avisar alguém, escreva <b>@</b> e o nome. Comentam quem está na tarefa e a chefia. Os avisos chegam no sininho, no alto à direita.'},
   {k:['anda','stat','perc','conc','atua','prog'], t:'Atualizar o andamento', h:'Abra a entrega e ajuste o status e o percentual. Se algo estiver travando, marque o <b>impedimento</b> e explique no histórico.'},
@@ -6956,7 +6962,7 @@ function viewPrivacidade(){
   ${sec('Quem acessa', `<p>Ferramenta de controle interno da diretoria, sem acesso público. Cada coordenação vê só os seus dados; a diretora vê tudo. Dentro da coordenação, todos veem as entregas, mas só quem está atribuído, a coordenação e a diretora editam. Na versão final, o acesso exige login institucional e essas regras ficam no servidor (regras do Firebase), não só na tela.</p><p>A <b>conta de administração</b> carrega as planilhas, liga o Planner e cuida das contas. Para suporte, ela pode usar <b>Ver como</b>: vê o portal como a superintendência, uma diretora ou um(a) coordenador(a) vê, só para leitura, sem gravar nada. A agenda pessoal, os envios de lembrete, o assistente e os backups de cada pessoa ficam de fora.</p>`)}
   ${sec('Por quanto tempo', `<p>Os registros ficam guardados enquanto forem necessários à gestão das entregas e conforme a tabela de temporalidade de documentos do Estado. Contatos que deixam de ser úteis devem ser excluídos.</p>`)}
   ${sec('Direitos de quem aparece no portal', `<p>Qualquer pessoa citada pode pedir confirmação, acesso, correção ou exclusão dos seus dados (art. 18), pelo canal do Encarregado. Pelo portal, a equipe corrige ou exclui um contato direto na ficha.</p>`)}
-  ${sec('Agenda e WhatsApp (opcional)', `<ul><li><b>Meu dia</b> e os compromissos cadastrados são vistos só pela própria pessoa.</li><li>O link iCal da agenda do Outlook ou do Google é guardado só para a pessoa e para o robô dos lembretes, e não aparece nas exportações.</li><li>Os <b>lembretes no WhatsApp</b> só são enviados para quem ligou a opção e deu consentimento (art. 7º, I e art. 8º). A data do consentimento fica registrada. Para parar: desligar em Meu dia ou responder SAIR.</li><li>A mensagem leva só horários e títulos de compromissos e entregas, e passa pelos servidores do WhatsApp (Meta), que atua como operador. Não envie dados de pacientes.</li><li>O registro de envios guarda quem recebeu, quando e qual modelo, nunca o texto.</li><li>Os avisos preparados pelo assistente abrem o WhatsApp de quem envia: nada sai sem a pessoa apertar enviar.</li></ul>`)}
+  ${sec('Agenda e lembrete da manhã (opcional)', `<ul><li><b>Meu dia</b> e os compromissos cadastrados são vistos só pela própria pessoa.</li><li>O link iCal da agenda do Outlook ou do Google é guardado só para a pessoa e para o robô dos lembretes, e não aparece nas exportações.</li><li>O <b>lembrete da manhã</b> só é enviado para quem ligou a opção e deu consentimento (art. 7º, I e art. 8º), pelo Teams. A data do consentimento fica registrada. Para parar: desligar em Meu dia.</li><li>A mensagem leva só horários e títulos de compromissos e entregas. A mensagem fica no ambiente Microsoft da SES (Teams). Não envie dados de pacientes.</li><li>O registro de envios guarda quem recebeu, quando e qual modelo, nunca o texto.</li><li>Os avisos preparados pelo assistente abrem o WhatsApp de quem envia: nada sai sem a pessoa apertar enviar.</li></ul>`)}
   </div>
   <div class="priv-grid priv-reg">
   <section class="panel"><div class="panel-h"><h2>Registro de envios no WhatsApp</h2><span class="num">${enviosWA().length} envios</span></div>
@@ -7127,8 +7133,8 @@ function modalPerfil(uid, rasc){
       ${campoVoz('pf-resumo', meu?'O que eu faço':'O que a pessoa faz', 'Ex.: Acompanho os planos de investimento do Sudeste, monto os boletins e cobro as comprovações dos municípios.', v('resumo'), 110)}
       <p class="note">Escreva ou fale com suas palavras os temas, sistemas e rotinas que você toca. A diretoria usa isso para saber a quem encaminhar cada assunto, e a IA usa para sugerir quem executa uma demanda.</p>
       <p class="lgpd-line">Só o resumo vai para a IA; e-mail e telefone ficam no portal. Não coloque dados de pacientes nem informações pessoais.</p>
-      ${!meu ? `<p class="note">Você está editando o perfil de ${esc(u.nome)} como ${ehDiretora()?'diretora':'coordenação'}. Os lembretes no WhatsApp só a própria pessoa liga.</p>` : ''}
-      ${meu ? `<p class="note">Lembretes no WhatsApp: <b>${lembreteDe(u).ativo?'ligados às '+esc(lembreteDe(u).horario):'desligados'}</b>. <button type="button" class="mini" data-act="lembrete-config">Configurar</button></p>` : ''}
+      ${!meu ? `<p class="note">Você está editando o perfil de ${esc(u.nome)} como ${ehDiretora()?'diretora':'coordenação'}. O lembrete da manhã só a própria pessoa liga.</p>` : ''}
+      ${meu ? `<p class="note">Lembrete da manhã: <b>${lembreteDe(u).ativo?'ligado às '+esc(lembreteDe(u).horario)+', pelo '+nomeCanal(lembreteDe(u).canal):'desligado'}</b>. <button type="button" class="mini" data-act="lembrete-config">Configurar</button></p>` : ''}
       <div class="actions"><button type="button" class="btn" data-act="fechar">Cancelar</button><button type="submit" class="btn primary">Salvar perfil</button></div>
     </form>`);
   const ta = $('#pf-resumo'); if(ta) ta.maxLength = 600;
@@ -8172,16 +8178,18 @@ document.addEventListener('submit', (ev)=>{
   if(tipo==='lembrete'){
     const eu = EU(), antes = lembreteDe(eu), ativo = !!fd.ativo, tel = (fd.telefone||'').trim(), itens = new FormData(f).getAll('itens');
     let ics = (fd.ics||'').trim().replace(/^webcal:\/\//i,'https://');
-    if(ativo && soDigitos(tel).length < 10){ toast('Para ligar, coloque o WhatsApp com DDD.'); return; }
-    if(tel && !/^[\d\s()+\-.]{8,20}$/.test(tel)){ toast('Confira o telefone.'); return; }
+    const canal = fd.canal==='whatsapp' ? 'whatsapp' : 'teams';
+    if(ativo && canal==='whatsapp' && soDigitos(tel).length < 10){ toast('Para receber pelo WhatsApp, coloque o número com DDD.'); return; }
+    if(ativo && canal==='teams' && !eu.email){ toast('Para receber pelo Teams, seu cadastro precisa do e-mail institucional.'); return; }
+    if(WHATSAPP_LIGADO && tel && !/^[\d\s()+\-.]{8,20}$/.test(tel)){ toast('Confira o telefone.'); return; }
     if(ativo && !itens.length){ toast('Escolha pelo menos um item para receber.'); return; }
     if(ics && !/^https:\/\/\S+$/i.test(ics)){ toast('O link da agenda deve começar com https:// (ou webcal://).'); return; }
-    eu.telefone = tel;
-    eu.lembrete = {ativo, horario:fd.horario, dias:fd.dias, itens, consentido_em: ativo ? (antes.ativo ? antes.consentido_em : agoraStr()) : antes.consentido_em, revogado_em: !ativo && antes.ativo ? agoraStr() : (ativo ? '' : antes.revogado_em)};
+    if(WHATSAPP_LIGADO) eu.telefone = tel;
+    eu.lembrete = {ativo, canal, horario:fd.horario, dias:fd.dias, itens, consentido_em: ativo ? (antes.ativo ? antes.consentido_em : agoraStr()) : antes.consentido_em, revogado_em: !ativo && antes.ativo ? agoraStr() : (ativo ? '' : antes.revogado_em)};
     const fo = fonteDe(eu.id), linkNovo = !!ics && (!fo || fo.url!==ics);
     if(ics){ if(fo) Object.assign(fo, {url:ics, atualizado_em:hojeISO()}); else DB.agenda_fontes.push({id:eu.id, usuario_id:eu.id, tipo:'ics', url:ics, atualizado_em:hojeISO()}); }
     else if(fo) DB.agenda_fontes.splice(DB.agenda_fontes.indexOf(fo), 1);
-    salvar(); fechar(); render(); toast(ativo ? (antes.ativo ? 'Lembretes ajustados' : `Lembretes ligados: todo ${fd.dias==='uteis'?'dia útil':'dia'} às ${fd.horario}`) : (antes.ativo ? 'Lembretes desligados' : 'Preferências salvas'));
+    salvar(); fechar(); render(); toast(ativo ? (antes.ativo ? 'Lembretes ajustados' : `Lembrete ligado: todo ${fd.dias==='uteis'?'dia útil':'dia'} às ${fd.horario}, pelo ${nomeCanal(canal)}`) : (antes.ativo ? 'Lembretes desligados' : 'Preferências salvas'));
     if(linkNovo) setTimeout(()=>sincronizarAgenda('ajuda'), 1200);
   }
   if(tipo==='perfil'){
