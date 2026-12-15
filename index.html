@@ -6781,6 +6781,7 @@ function respostaLocal(texto){
       const abre = pa && !(ehSuper() && un && un.tipo==='coordenacao');
       return `<li>${linkDoc(d)}${!/^https:\/\//.test(d.url||'') && temArquivo(d) ? ` <button class="as-link" data-act="baixar-anexo" data-v="${d.id}">baixar</button>` : ''}<small>Onde está: ${[dir&&dir.sigla, un&&un.sigla, pa&&pa.nome].filter(Boolean).map(esc).join(' › ')}${d.tipo?' · '+esc(d.tipo):''}${abre?` · <button class="as-link" data-act="as-pasta" data-v="${pa.id}">abrir a pasta</button>`:''}</small></li>`; }).join('')}</ul><p class="note">${ds.some(d=>/^https:/.test(d.url||''))?'Clique no nome para abrir. ':''}${ds.some(d=>!/^https:/.test(d.url||'') && temArquivo(d))?'Os arquivos anexados você baixa direto por aqui.':''}</p>`;
     const especifico = nrm(texto).split(' ').some(w=>/\d/.test(w) || (w.length>=4 && !['preciso','quero','documento','documentos','arquivo','arquivos','envia','enviar','manda','mandar','passa','link','onde','esta','pode','voce','consegue','achar','encontrar','procura','procuro','pedir','peco','eu','se','me','vc','um','uma','favor','por','tem','existe','queria','gostaria'].includes(w)));
+    if(especifico && IA.modo()!=='nenhum'){ respostaLocal.conhecida = false; return ''; }
     return especifico
       ? `<p>Não achei esse documento ${ehSuper()?'em nenhuma pasta do portal':'nas pastas que você pode ver'}, ${esc(nome1)}.</p><p class="note">Pode estar com outro nome, ou só no SharePoint. Tente com outra palavra ou o número, ou peça a quem cuida da pasta para cadastrar o link aqui.</p>`
       : `<p>Mando o link, sim! Eu procuro nos documentos das pastas que você pode ver no portal.</p><p>Diga o nome ou o número, por exemplo: <b>"preciso da resolução 10512"</b> ou <b>"modelo de ofício"</b>.</p>`;
@@ -6793,6 +6794,8 @@ function respostaLocal(texto){
   }
   if(tem(/ramal|telefone|fone|celular|e ?mail|contato d|masp|aniversari|quem e (o|a)\b|falar com|ligar para|onde (fica|trabalha)/)){
     const ach = buscaAgenda(texto); if(ach.length) return respAgenda(ach, texto);
+    /* não é ninguém da agenda ("onde fica a Cidade Administrativa?"): com a IA ligada, ela responde */
+    if(IA.modo()!=='nenhum'){ respostaLocal.conhecida = false; return ''; }
     return `<p>Não achei essa pessoa na agenda, ${esc(nome1)}. Tente o nome e o sobrenome, ou a sigla do setor.</p><p><button class="as-link" data-act="as-agenda">Abrir os Contatos da SUBR</button></p>`;
   }
   /* sobre o próprio assistente e o portal */
