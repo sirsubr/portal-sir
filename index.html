@@ -971,7 +971,10 @@ button.doc-item:hover{background:color-mix(in srgb,var(--accent-soft) 35%,transp
 .nc-card .nc-eq-btn{align-self:flex-start}
 .ag-reg .nc-eq-btn{margin-top:0;width:auto;align-self:flex-start;display:inline-flex;padding:6px 14px;border-style:solid;background:var(--surface);border-radius:999px}
 .nc-gr-lista{background:var(--surface);border-radius:12px;padding:4px 14px;border:1px solid var(--line)}
-.nc-gr-dentro{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;align-items:start}
+.nc-gr-dentro{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;align-items:start}
+.nc-card .ag-fones > *{white-space:nowrap}
+.ag-reg-h .nc-ren{margin-left:auto;flex:none}
+.nc-gr-h h2 .nc-ren{vertical-align:middle;margin-left:8px}
 .nc-card .ag-reg-h{min-height:2.7em;align-items:flex-start}
 .nc-card .nc-semch{background:color-mix(in srgb,#1f4e6b 6%,var(--surface));border-radius:12px;padding:14px;display:flex;align-items:center;justify-content:center;text-align:center;min-height:64px}
 .nc-gr-dentro .nc-card{background:var(--surface);border-radius:14px}
@@ -6185,8 +6188,10 @@ function unidadesNC(cen){
     const partes = String(c.setor||'Sem setor').split(/\s*\/\s*(?=(?:Coordena|Diretoria|Superintend|N[uú]cleo|Assessoria|Ger[eê]ncia))/i).map(parteSetor), u = partes[partes.length-1], pai = partes.length>1 ? partes[partes.length-2].sig : (PAI_NC[u.sig]||'');
     partes.forEach((p,i)=>{ if(!un[p.sig]) un[p.sig] = {sig:p.sig, nome:p.nome, pai:i ? partes[i-1].sig : (PAI_NC[p.sig]||''), l:[]}; });
     if(!un[u.sig].pai && (pai || c.setor_pai)) un[u.sig].pai = pai || c.setor_pai;
+    if(c.setor_pai && partes.length===1) un[u.sig].paiX = c.setor_pai;
     un[u.sig].l.push(c);
   });
+  Object.values(un).forEach(u=>{ if(u.paiX && un[u.paiX] && u.paiX!==u.sig) u.pai = u.paiX; delete u.paiX; });
   if(!un.GAB && Object.values(un).some(u=>u.pai==='GAB')) un.GAB = {sig:'GAB', nome:'Gabinete SUBR', pai:'', l:[]};
   Object.values(un).forEach(u=>{ if(u.pai && !un[u.pai]) u.pai = ''; });
   return un;
@@ -6261,6 +6266,35 @@ function modalContatoAg(id, pre){
     <form data-form="agenda" data-id="${c?c.id:''}" data-nivel="${nivel}"><div class="fields agf">${corpo}</div>
       <div class="actions">${c&&editaTudoAg()?`<button type="button" class="btn danger-ghost" data-act="ag-remover" data-v="${c.id}">Tirar da agenda</button>`:''}<span style="flex:1"></span><button type="button" class="btn" data-act="fechar">Cancelar</button><button class="btn primary">Salvar</button></div></form>`, 'nc-modal');
 }
+/* Renomear um setor da agenda (nome e sigla): troca em todos os contatos dele e mantém onde ele fica e quem está dentro */
+function modalRenomearSetorNC(sig){
+  if(!editaTudoAg()) return;
+  const un = unidadesNC(agSubr().filter(x=>x.nivel==='central')), u = un[sig]; if(!u) return;
+  modal(`<div class="modal-h"><div><div class="eyebrow">Contatos da SUBR · nível central</div><h2>Renomear setor</h2><p class="note">Muda em todos os ${u.l.length} contatos de ${esc(nomeSigNC(u))}. Quem está dentro e os setores ligados continuam no lugar.</p></div>${xBtn}</div>
+    <form data-form="ag-renomear" data-v="${esc(sig)}"><div class="fields">
+      <label class="field full" for="agr-nome">Nome<input type="text" id="agr-nome" name="nome" required maxlength="140" value="${esc(u.nome)}"></label>
+      <label class="field" for="agr-sig">Sigla<input type="text" id="agr-sig" name="sig" required maxlength="20" value="${esc(u.sig)}"></label></div>
+      <div class="actions"><span style="flex:1"></span><button type="button" class="btn" data-act="fechar">Cancelar</button><button class="btn primary">Salvar</button></div></form>`, 'nc-modal');
+}
+function renomearSetorNC(velho, fd){
+  if(!editaTudoAg()) return;
+  const nome = String(fd.nome||'').replace(/\s+/g,' ').trim(), sig = String(fd.sig||'').trim().toUpperCase().replace(/[^A-Z0-9/-]/g,'');
+  if(!nome || !sig){ toast('Diga o nome e a sigla.'); return; }
+  const cen = agSubr().filter(x=>x.nivel==='central'), un = unidadesNC(cen), u = un[velho]; if(!u) return;
+  if(sig!==velho && un[sig]){ toast(`Já existe um setor com a sigla ${sig}.`); return; }
+  const sep = /\s*\/\s*(?=(?:Coordena|Diretoria|Superintend|N[uú]cleo|Assessoria|Ger[eê]ncia))/i, hoje = hojeISO(); let n = 0;
+  DB.agenda.filter(c=>c.nivel==='central').forEach(c=>{
+    const partes = String(c.setor||'').split(sep); let mudou = false;
+    const novas = partes.map(p=>{ if(parteSetor(p).sig===velho){ mudou = true; return `${nome} (${sig})`; } return p; });
+    if(mudou){ c.setor = novas.join(' / '); if(partes.length===1 && u.pai && !c.setor_pai) c.setor_pai = u.pai; }
+    if(c.setor_pai===velho){ c.setor_pai = sig; mudou = true; }
+    else if(sig!==velho && !mudou && un[parteSetor(String(c.setor||'').split(sep).pop()).sig]?.pai===velho){ c.setor_pai = sig; mudou = true; }
+    if(mudou){ c.editado = 'SIM'; c.atualizado = hoje; n++; }
+  });
+  if(AG.ncAbertos.has(velho)){ AG.ncAbertos.delete(velho); AG.ncAbertos.add(sig); }
+  salvar(); fechar(); const y = window.scrollY; render(); window.scrollTo(0,y);
+  toast(`${sig} renomeado: ${n} contato${n===1?'':'s'} atualizado${n===1?'':'s'}.`);
+}
 function salvarContatoAg(f, fd){
   const id = f.dataset.id, nivel = f.dataset.nivel, hoje = hojeISO();
   if(!editaTudoAg()){
@@ -6316,7 +6350,7 @@ function cartaoSetorNC(un, u){
   const ch = u.l.filter(ehChefiaNC), eq = u.l.filter(c=>!ehChefiaNC(c)).sort((a,b)=>a.nome.localeCompare(b.nome,'pt')), ab = AG.ncAbertos.has(u.sig), adm = editaTudoAg();
   const linha = (c)=>`<div class="ag-linha"><span class="ag-av" style="--ac:#5b5fc7">${esc(iniciaisAg(c.nome))}</span><div class="ag-linha-t"><b>${esc(c.nome)}</b><div class="ag-fones">${fones(c)}</div>${acoesContato(c)}</div>${adm?`<span class="nc-adm"><button class="nc-mini" data-act="ag-editar" data-v="${c.id}">Editar</button><button class="nc-mini" data-act="ag-chefia" data-v="${c.id}" title="Marcar como chefia do setor">Chefia</button></span>`:podeEditarAg(c)?`<span class="nc-adm">${editAg(c)}</span>`:''}</div>`;
   return `<article class="ag-reg nc-card${ab?' aberto':''}" id="nc-${esc(u.sig)}">
-    <header class="ag-reg-h"><span class="ag-tipo nc-t">${esc(nomeSigNC(u))}</span><h3>${esc(u.nome)}</h3></header>
+    <header class="ag-reg-h"><span class="ag-tipo nc-t">${esc(nomeSigNC(u))}</span><h3>${esc(u.nome)}</h3>${editaTudoAg()&&u.sig!=='GAB'?`<button class="nc-mini nc-ren" data-act="ag-renomear" data-v="${esc(u.sig)}" title="Mudar o nome ou a sigla deste setor">Renomear</button>`:''}</header>
     ${ch.length?ch.map(c=>`<div class="ag-dir"><span class="ag-av g" style="--ac:#1f4e6b">${esc(iniciaisAg(c.nome))}</span><div class="ag-linha-t"><b>${esc(c.nome)}</b><span class="note">${esc(rotuloChefia(u,c))}</span><div class="ag-fones">${fones(c)}</div>${acoesContato(c)}</div>${adm?`<span class="nc-adm"><button class="nc-mini" data-act="ag-editar" data-v="${c.id}">Editar</button></span>`:''}</div>`).join('')
       : `<p class="note nc-semch">Chefia a confirmar${adm?' — abra a equipe e marque quem é.':''}</p>`}
     ${eq.length?botaoEquipeNC(u, eq.length, ab) : (adm&&!ab?`<button class="ag-reg-abrir" data-act="nc-abrir" data-v="${esc(u.sig)}">Incluir pessoa</button>`:'')}
@@ -6330,7 +6364,7 @@ function cartaoGrandeNC(un, g){
   const dentro = g.cards.slice(1), total = g.cards.reduce((n,c)=>n+c.l.length,0);
   const linha = (c)=>`<div class="ag-linha"><span class="ag-av" style="--ac:#5b5fc7">${esc(iniciaisAg(c.nome))}</span><div class="ag-linha-t"><b>${esc(c.nome)}</b><div class="ag-fones">${fones(c)}</div>${acoesContato(c)}</div>${adm?`<span class="nc-adm"><button class="nc-mini" data-act="ag-editar" data-v="${c.id}">Editar</button><button class="nc-mini" data-act="ag-chefia" data-v="${c.id}" title="Marcar como chefia do setor">Chefia</button></span>`:podeEditarAg(c)?`<span class="nc-adm">${editAg(c)}</span>`:''}</div>`;
   return `<section class="nc-grande" id="nc-g-${esc(u.sig)}">
-    <header class="nc-gr-h"><span class="ag-tipo nc-t">${esc(nomeSigNC(u))}</span><div><h2>${esc(u.nome)}</h2><span class="note">${g.caminho.length?`${g.caminho.map(x=>esc(nomeSigNC(x))).join(' › ')} › ${esc(nomeSigNC(u))} · `:''}${total} pessoa${total>1?'s':''}</span></div></header>
+    <header class="nc-gr-h"><span class="ag-tipo nc-t">${esc(nomeSigNC(u))}</span><div><h2>${esc(u.nome)}${editaTudoAg()&&u.sig!=='GAB'?` <button class="nc-mini nc-ren" data-act="ag-renomear" data-v="${esc(u.sig)}" title="Mudar o nome ou a sigla deste setor">Renomear</button>`:''}</h2><span class="note">${g.caminho.length?`${g.caminho.map(x=>esc(nomeSigNC(x))).join(' › ')} › ${esc(nomeSigNC(u))} · `:''}${total} pessoa${total>1?'s':''}</span></div></header>
     <div class="nc-azul">
       ${ch.length?ch.map(c=>`<div class="nc-chefe-g"><span class="ag-av g" style="--ac:#1f4e6b">${esc(iniciaisAg(c.nome))}</span><div class="ag-linha-t"><span class="nc-rot">${esc(rotuloChefia(u,c))}</span><b>${esc(c.nome)}</b><div class="ag-fones">${fones(c)}</div>${acoesContato(c)}</div>${adm?`<span class="nc-adm"><button class="nc-mini" data-act="ag-editar" data-v="${c.id}">Editar</button></span>`:''}</div>`).join('')
         : `<p class="note nc-semch">Chefia a confirmar${adm?' — abra a equipe e marque quem é.':''}</p>`}
@@ -7691,6 +7725,8 @@ document.addEventListener('keydown', (ev)=>{ if(!TOUR.on) return;
 window.addEventListener('resize', ()=>{ if(TOUR.on){ clearTimeout(TOUR.tr); TOUR.tr = setTimeout(mostrarPassoTour, 120); } });
 /* Cartões dos setores: o bloco da chefia fica da mesma altura em todos, sem depender de qual equipe está aberta */
 function igualarNC(){
+  /* o título do setor também: um nome de 3 linhas não deixa um cartão mais alto que o vizinho */
+  document.querySelectorAll('.nc-gr-dentro, .ag-grade:not(.uma)').forEach(g=>{ const hs = [...g.querySelectorAll(':scope > .ag-reg > .ag-reg-h')]; hs.forEach(h=>h.style.minHeight=''); const m = Math.max(0, ...hs.map(h=>h.offsetHeight)); hs.forEach(h=>h.style.minHeight = m+'px'); });
   document.querySelectorAll('.nc-gr-dentro, .ag-grade:not(.uma)').forEach(g=>{ const bl = [...g.querySelectorAll(':scope > .nc-card > .ag-dir, :scope > .nc-card > .nc-semch, :scope > .ag-reg > .ag-dir')]; bl.forEach(b=>b.style.minHeight=''); const m = Math.max(0, ...bl.map(b=>b.offsetHeight)); bl.forEach(b=>b.style.minHeight = m+'px'); });
 }
 window.addEventListener('resize', ()=>{ clearTimeout(igualarNC.t); igualarNC.t = setTimeout(igualarNC, 150); });
@@ -7830,6 +7866,7 @@ document.addEventListener('click', (ev)=>{
   if(a==='ag-chefia'){ if(!editaTudoAg()) return; const c = DB.agenda.find(x=>x.id===v); if(c){ c.chefia = ehChefiaNC(c) ? 'NÃO' : 'SIM'; c.editado = 'SIM'; salvar(); const y = window.scrollY; render(); window.scrollTo(0,y); if(el.dataset.s) modalSetorNC(el.dataset.s); toast(`${c.nome.split(' ')[0]} ${c.chefia==='SIM'?'marcado(a) como chefia':'sem a marca de chefia'}`); } return; }
   if(a==='nc-setor'){ modalSetorNC(v); return; }
   if(a==='ag-editar'){ modalContatoAg(v); return; }
+  if(a==='ag-renomear'){ modalRenomearSetorNC(v); return; }
   if(a==='ag-novo'){ const n = el.dataset.n; modalContatoAg(null, n==='central' ? {nivel:'central', sig:v||''} : {nivel:'regional', k:v, sigla:'AGRE'}); return; }
   if(a==='ag-remover'){ if(!editaTudoAg()) return; const c = DB.agenda.find(x=>x.id===v); if(c && confirmarDepois(el, 'Clique de novo para tirar')){ c.removido = 'SIM'; c.editado = 'SIM'; salvar(); fechar(); const y = window.scrollY; render(); window.scrollTo(0,y); toast(`${c.nome.split(' ')[0]} saiu da agenda.`); } return; }
   if(a==='ag-reg-abrir'){ AG.regAbertas.has(v) ? AG.regAbertas.delete(v) : AG.regAbertas.add(v); const y = window.scrollY; render(); window.scrollTo(0,y); return; }
@@ -8222,6 +8259,7 @@ document.addEventListener('submit', (ev)=>{
     salvar(); fechar(); render(); toast(uid===EU().id ? 'Seu perfil foi atualizado' : `Perfil de ${u.nome} atualizado`);
   }
   if(tipo==='agenda'){ salvarContatoAg(f, fd); return; }
+  if(tipo==='ag-renomear'){ renomearSetorNC(f.dataset.v, fd); return; }
   if(tipo==='contato'){ if(!guardaLGPD([fd.nome, fd.area, fd.assunto])) return;
     const pids = new FormData(f).getAll('pastas');
     const dados = {unidade_id:f.dataset.u,pasta_id:pids[0]||'',pasta_ids:pids,nome:fd.nome.trim(),area:fd.area.trim(),assunto:fd.assunto.trim(),email:fd.email.trim(),telefone:fd.telefone.trim(),agenda_id:f.dataset.ag||''};
