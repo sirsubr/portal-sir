@@ -407,6 +407,12 @@ textarea{width:100%;min-height:70px;resize:vertical}
 .avatar.ini{display:inline-grid;place-items:center;font-weight:700;color:var(--ink);background:color-mix(in srgb,var(--av) 28%,var(--surface));border:1px solid color-mix(in srgb,var(--av) 45%,transparent);line-height:1}
 .avs{display:inline-flex;margin-right:6px;vertical-align:middle}
 .avs .avatar+.avatar{margin-left:-6px;box-shadow:0 0 0 2px var(--surface)}
+.av-w{position:relative;display:inline-flex;flex:none;vertical-align:middle;border-radius:50%}
+.av-w::after{content:'';position:absolute;right:-1px;bottom:-1px;width:32%;height:32%;min-width:7px;min-height:7px;max-width:12px;max-height:12px;border-radius:50%;background:#22a06b;box-shadow:0 0 0 2px var(--surface)}
+.avs .avatar+.av-w,.avs .av-w+.avatar,.avs .av-w+.av-w{margin-left:-6px}
+.avs .av-w+.avatar,.avs .av-w+.av-w .avatar,.avs .avatar+.av-w .avatar{box-shadow:0 0 0 2px var(--surface)}
+.dir-resp .av-w+.avatar,.dir-resp .avatar+.av-w,.dir-resp .av-w+.av-w{margin-left:-10px}
+.pk-avs .av-w{margin-left:-6px}.pk-avs .av-w:first-child{margin-left:0}
 .resp{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap}
 .av-cell{display:grid;place-items:center}
 .row.pessoa{grid-template-columns:40px 1fr auto}
@@ -1719,6 +1725,7 @@ function consultasNuvem(eu){
   /* em "Ver como" a administração não lê o que é pessoal da pessoa (agenda, envios, assistente, backups) */
   (NUVEM.verComo ? ['notificacoes'] : ['notificacoes','compromissos','envios_whatsapp','registro_ia']).forEach(c=>add(c, col(c).where('usuario_id','==',uid)));
   add('vistos', col('vistos').where(FP(),'==',uid));
+  add('presenca', col('presenca'));
   if(!NUVEM.verComo){ add('agenda_fontes', col('agenda_fontes').where(FP(),'==',uid)); add('backups', col('backups').where('gerado_por','==',uid)); if(eu.papel==='admin') add('backups', col('backups').where('tipo','==','automatico')); }
   const unid = ['pastas','documentos','entregas','atribuicoes','registros','procedimentos','etapas','contatos','reunioes','fila_planner'];
   if(eu.papel==='admin'){ add('cargas', col('cargas').where('criado_por','==',uid)); add('solicitacoes', col('solicitacoes')); }
@@ -1778,7 +1785,7 @@ function ouvir(c, ref, chave){
     const saiu = [...velho.keys()].filter(id=>!mm.has(id) && !Object.entries(NUVEM.mapas).some(([k,x])=>k.split('|')[0]===c && x.has(id)) && !(NUVEM.pend[c]||new Set()).has(id));
     remontar(c);
     saiu.forEach(id=>{ DB[c] = DB[c].filter(d=>d.id!==id); NUVEM.snap[c].delete(id); });
-    if(!primeira){ agendarRender(); if(c==='atribuicoes' && NUVEM.pronto) seguirMinhas(); }
+    if(!primeira){ if(c==='presenca'){ PRES.mudou(); } else { agendarRender(); if(c==='atribuicoes' && NUVEM.pronto) seguirMinhas(); } }
   }catch(err){ console.error('Falha ao ler', c, err); }
     /* a abertura nunca fica esperando por um erro de leitura */
     if(primeira){ primeira = false; ok(); }
@@ -2576,12 +2583,11 @@ if(!NUVEM.on && !DB.usuarios.some(u=>u.id===UI.usuarioId)) UI.usuarioId = (DB.us
 function rota(){
   const h = location.hash.replace('#','');
   if(h==='manual') return {view:'manual'};
-  if(ehAdmin()){ const v = {'contatos-subr':'agenda', privacidade:'privacidade', guia:'guia'}[h]; return {view:v||'admin'}; }
+  if(ehAdmin()){ const v = {'contatos-subr':'agenda', guia:'guia'}[h]; return {view:v||'admin'}; }
   if(h==='relatorios') return {view:'relatorios'};
   if(h==='backup') return {view:'backup'};
   if(h==='guia') return {view:'guia'};
   if(h==='contatos-subr') return {view:'agenda'};
-  if(h==='privacidade') return {view:'privacidade'};
   if(h==='apoio') return {view:'apoio'};
   if(h==='meu-dia') return {view:'meu-dia'};
   if(h==='pauta' && podePauta()) return {view:'pauta'};
@@ -2607,7 +2613,6 @@ function renderSideAdmin(r){
       <div class="nav-label">Conferir</div>
       ${it('contatos-subr','agenda','#5b5fc7','Contatos da SUBR')}
       ${it('guia','guia','var(--warn)','Guia de chegada')}
-      ${it('privacidade','privacidade','var(--muted)','Privacidade (LGPD)')}
       ${it('manual','manual','var(--muted)','Manual do portal')}
     </nav>
     <div class="side-foot">Conta de administração</div>
@@ -2637,7 +2642,8 @@ function corpoCardIA(){
     <div class="ia-barra" role="img" aria-label="${pct}% do teto usado"><i class="${cls}" style="width:${pct}%"></i></div>
     <p class="note">${pct}% do teto usado em ${esc(x.mes.slice(5)+'/'+x.mes.slice(0,4))} · modelo ${esc(x.modelo)} · até <b>${x.limite_hora}</b> perguntas por pessoa por hora${x.recusadas_mes?` · ${x.recusadas_mes} recusada${x.recusadas_mes>1?'s':''} por limite`:''}. Quando o teto acaba, o portal continua respondendo o que sabe sozinho.</p>
     ${x.meses && x.meses.length>1?`<p class="note">Meses anteriores: ${x.meses.slice(0,-1).reverse().map(m=>`${esc(m.mes.slice(5))}/${esc(m.mes.slice(0,4))}: US$ ${usd(m.gasto_usd)}`).join(' · ')}</p>`:''}
-    <p class="note">Só ficam guardados contadores. O texto das perguntas e das respostas não fica em lugar nenhum.</p>
+    ${x.pessoas && x.pessoas.length ? `<details class="adm-hist" open><summary>Quem usou a IA neste mês (${x.pessoas.length})</summary><div class="table-scroll"><table class="adm-tab"><thead><tr><th>Pessoa</th><th class="num">Perguntas</th><th>Sobre o quê</th><th class="num">Gasto (US$)</th></tr></thead><tbody>${x.pessoas.map(p=>`<tr><td>${esc(p.nome)}</td><td class="num">${p.n}</td><td><small>${Object.entries(p.assuntos||{}).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`${esc(k)} ${n}`).join(' · ')||'—'}</small></td><td class="num">${usd(p.usd)}</td></tr>`).join('')}</tbody></table></div></details>` : ''}
+    <p class="note">Só ficam guardados contadores, por pessoa e por mês. O texto das perguntas e das respostas não fica em lugar nenhum.</p>
     <form class="ia-ajuste" data-form="ia-ajuste"><label class="field" for="ia-teto">Teto (US$)<input type="number" id="ia-teto" name="teto" min="0" max="500" step="1" value="${x.teto_usd}"></label>
       <label class="field" for="ia-hora">Por pessoa/hora<input type="number" id="ia-hora" name="hora" min="1" max="300" step="1" value="${x.limite_hora}"></label>
       <button class="btn primary">Salvar limites</button><button type="button" class="btn" data-act="ia-adm-atualizar">Atualizar</button></form>`;
@@ -2737,7 +2743,7 @@ function renderSide(r){
       <div class="nav-label">Saídas</div>
       <a href="#relatorios" ${r.view==='relatorios'?'aria-current="page"':''}><span class="dot" style="background:var(--muted)"></span>Relatórios e boletins</a>
       <a href="#backup" ${r.view==='backup'?'aria-current="page"':''}><span class="dot" style="background:var(--muted)"></span>Backup e passagem</a>
-      <a href="#privacidade" ${r.view==='privacidade'?'aria-current="page"':''}><span class="dot" style="background:var(--muted)"></span>Privacidade (LGPD)</a>
+
       <a href="#manual" ${r.view==='manual'?'aria-current="page"':''}><span class="dot" style="background:var(--muted)"></span>Manual do portal</a>
     </nav>
     <div class="side-foot">Situação em ${fmt(hojeISO())}</div>
@@ -3883,6 +3889,16 @@ const IA_CONFIG = { n8nUrl: '', claudeUrl: 'https://script.google.com/macros/s/A
 let SAMPLE = null;
 getSample().then(s=>{ SAMPLE = s; IA_OK = !!s || !!IA_CONFIG.n8nUrl || !!IA_CONFIG.claudeUrl; atualizarChatModo(); });
 const SID = (()=>{ try{ let s=sessionStorage.getItem('portal-sid'); if(!s){ s='sid-'+Math.random().toString(36).slice(2); sessionStorage.setItem('portal-sid',s);} return s; }catch(e){ return 'sid-'+Math.random().toString(36).slice(2); } })();
+/* Para quem paga a IA saber se ela está servindo ao trabalho, sem ler as perguntas: vai só o assunto */
+function assuntoIA(t){
+  const q = nrm(t);
+  if(/\b(entreg|prazo|card|planner|atrasad|status|pauta|reuniao|tarefa|coordenac|diretoria|pendenc|prioridad)/.test(q)) return 'trabalho';
+  if(/\b(redija|redigir|escrev|resum|reescrev|corrij|revis|texto|oficio|e ?mail|mensagem|ata|despacho|memorando|nota tecnica)/.test(q)) return 'textos';
+  if(/\b(resolucao|deliberacao|portaria|decreto|documento|planilha|pasta|arquivo|painel|link|sei)\b/.test(q)) return 'documentos';
+  if(/\b(ramal|telefone|contato|e-?mail d|quem (e|cuida)|setor|regional|urs|srs)\b/.test(q)) return 'contatos';
+  if(/\b(sus|saude|municipi|cib|cma|politica|indicador|regionaliza|ses|programa|plano)\b/.test(q)) return 'saúde pública';
+  return 'outros';
+}
 const IA = {
   modo(){ return IA_CONFIG.claudeUrl ? 'proxy' : IA_CONFIG.n8nUrl ? 'n8n' : SAMPLE ? 'claude' : 'nenhum'; },
   async n8n(chatInput, metadata){
@@ -6933,7 +6949,7 @@ function montarChat(){
       <div class="chat-body" id="chat-body"></div>
       <form class="chat-in" data-form="chat"><label for="chat-in" class="sr-only">Pergunta</label>
         <textarea id="chat-in" rows="2" placeholder="Pergunte sobre entregas, documentos, contatos ou como fazemos"></textarea>
-        <p class="lgpd-line">Sem CPF ou dados de pacientes. <a href="#privacidade">Privacidade</a></p><div class="chat-tools">${micBtn('chat-in')}<span class="voz-parcial" id="voz-parcial-chat-in" aria-live="polite"></span><button class="btn primary small" type="submit" id="chat-enviar">Enviar</button></div></form>
+        <p class="lgpd-line">Sem CPF ou dados de pacientes.</p><div class="chat-tools">${micBtn('chat-in')}<span class="voz-parcial" id="voz-parcial-chat-in" aria-live="polite"></span><button class="btn primary small" type="submit" id="chat-enviar">Enviar</button></div></form>
     </section>`;
   document.body.appendChild(box);
   renderChat();
@@ -6947,7 +6963,7 @@ function renderChat(){
   const b = $('#chat-body'); if(!b) return;
   atualizarChatModo();
   b.innerHTML = CHAT.msgs.length ? CHAT.msgs.map((m,i)=>`<div class="msg ${m.role}"><div>${m.role==='assistant'&&m.fonte&&!m.pendente?`<span class="as-fonte ${m.fonte}">${m.fonte==='ia'?'Respondido com IA · confira':'Respondido pelo portal'}</span>`:''}${m.role==='assistant'?(m.html||mdLeve(m.content||'…')):esc(m.content).replace(/\n/g,'<br>')}${m.aviso?cardAviso(m.aviso, i):''}</div>${m.role==='assistant'&&m.content&&!m.pendente&&!m.erro&&!m.aviso?`<button class="mini" data-act="chat-copiar" data-v="${i}">Copiar</button>`:''}</div>`).join('')
-    : `${avisoIAVisto()?'':`<div class="why">${esc(avisoIA())} <a href="#privacidade">Saiba mais</a>. <button class="mini" data-act="aviso-ia-ok">Entendi</button></div>`}<p class="note">Pergunte em linguagem simples. Eu respondo com o que está cadastrado no portal, e os atalhos abaixo se ajustam ao que você mais usa.</p>${Object.keys(USO.ler()).length?'<button class="mini as-esquecer" data-act="as-esquecer">Apagar o que aprendi</button>':''}<div class="chips">${sugestoesChat().map(s=>`<button class="chip" data-act="chat-sug">${esc(s)}</button>`).join('')}</div>`;
+    : `${avisoIAVisto()?'':`<div class="why">${esc(avisoIA())} <button class="mini" data-act="aviso-ia-ok">Entendi</button></div>`}<p class="note">Pergunte em linguagem simples. Eu respondo com o que está cadastrado no portal, e os atalhos abaixo se ajustam ao que você mais usa.</p>${Object.keys(USO.ler()).length?'<button class="mini as-esquecer" data-act="as-esquecer">Apagar o que aprendi</button>':''}<div class="chips">${sugestoesChat().map(s=>`<button class="chip" data-act="chat-sug">${esc(s)}</button>`).join('')}</div>`;
   b.scrollTop = b.scrollHeight;
 }
 async function enviarChat(texto){
@@ -6977,7 +6993,7 @@ async function enviarChat(texto){
   try{
     const m = IA.modo();
     if(m==='n8n'){ resp.content = await IA.n8n(texto, {tela: rota().id||rota().view}); }
-    else if(m==='proxy'){ resp.content = await IA.n8n(texto, {tarefa:'chat', tela: rota().id||rota().view, contexto: contextoRelevante(texto), historico: historico.slice(-6)}); }
+    else if(m==='proxy'){ resp.content = await IA.n8n(texto, {tarefa:'chat', assunto: assuntoIA(texto), tela: rota().id||rota().view, contexto: contextoRelevante(texto), historico: historico.slice(-6)}); }
     else if(m==='claude'){
       CHAT.ctl = new AbortController();
       const turns = [{role:'user', content:INSTRUCOES_PARCIAIS(texto)}, ...historico, {role:'user', content:texto}];
@@ -7048,7 +7064,7 @@ function viewPrivacidade(){
   ${sec('Para que o portal usa dados pessoais', `<p>Somente para organizar o trabalho da diretoria: acompanhar entregas, registrar quem fez cada atualização, guardar o passo a passo das atividades e saber quem procurar em cada assunto.</p><p><b>Base legal:</b> execução de políticas públicas e cumprimento das atribuições legais do órgão (LGPD, art. 7º, III, e art. 23).</p>`)}
   ${sec('Quais dados', `<ul><li>Nome de quem registra, comenta ou explica uma atividade.</li><li>Nome, área, e-mail e telefone <b>institucionais</b> dos contatos.</li><li>Foto de perfil, opcional, para a equipe reconhecer quem é quem. A pessoa pode pedir para tirar a qualquer momento.</li><li>Registro de uso da IA: data, perfil e função usada, <b>sem o conteúdo</b> das perguntas.</li><li>Contatos da SUBR, das planilhas oficiais: nome, cargo, setor, ramal, telefones, e-mails, unidade no SEI, MASP e aniversário (só dia e mês, sem o ano). Só quem tem login vê; a finalidade é o contato de trabalho.</li></ul>
     <p><b>O portal não aceita</b> CPF, Cartão SUS ou dados de saúde de pessoas (dados sensíveis, art. 11). Ao salvar, o portal confere e bloqueia CPF e Cartão SUS.</p>`)}
-  ${sec('Assistente e inteligência artificial', `<ul><li>O <b>assistente</b> responde primeiro pelo próprio portal, com as entregas, pastas, procedimentos e contatos que a pessoa pode ver. Essas respostas não saem do portal.</li><li>Só a pergunta que ele não sabe responder sozinho vai para o serviço de IA, quando a SES liga esse serviço. Vai só a parte dos dados ligada à pergunta, sem e-mail, telefone, comentários nem chat do Planner. A resposta aparece marcada como <b>Respondido com IA</b>.</li><li>Os atalhos que ele aprende (perguntas mais feitas, entregas e pastas mais abertas) ficam só no navegador da pessoa. Ela apaga quando quiser, no próprio assistente.</li><li>O serviço de IA (Claude, pela API da Anthropic, ou um modelo em servidor da SES) atua como <b>operador</b>: pelos termos comerciais, não pode treinar modelos com os dados. Como o processamento do Claude ocorre fora do Brasil, a contratação segue as regras de transferência internacional (art. 33 e Resolução CD/ANPD nº 19/2024) e precisa do aval do encarregado de dados. A chave do serviço fica num intermediário (Apps Script), nunca no portal, e só quem está logado consegue usar.</li><li>Antes de qualquer envio, o portal retira CPF, Cartão SUS, e-mails e telefones.</li><li>Quem decide e salva é sempre uma pessoa.</li></ul>`)}
+  ${sec('Assistente e inteligência artificial', `<ul><li>O <b>assistente</b> responde primeiro pelo próprio portal, com as entregas, pastas, procedimentos e contatos que a pessoa pode ver. Essas respostas não saem do portal.</li><li>Só a pergunta que ele não sabe responder sozinho vai para o serviço de IA, quando a SES liga esse serviço. Vai só a parte dos dados ligada à pergunta, sem e-mail, telefone, comentários nem chat do Planner. A resposta aparece marcada como <b>Respondido com IA</b>.</li><li>Para controlar o custo, a administração vê <b>quantas perguntas cada pessoa fez à IA no mês, o gasto e o assunto geral</b> (trabalho, textos, documentos, contatos, saúde pública ou outros). O texto das perguntas e das respostas não fica guardado em lugar nenhum.</li><li>Os atalhos que ele aprende (perguntas mais feitas, entregas e pastas mais abertas) ficam só no navegador da pessoa. Ela apaga quando quiser, no próprio assistente.</li><li>O serviço de IA (Claude, pela API da Anthropic, ou um modelo em servidor da SES) atua como <b>operador</b>: pelos termos comerciais, não pode treinar modelos com os dados. Como o processamento do Claude ocorre fora do Brasil, a contratação segue as regras de transferência internacional (art. 33 e Resolução CD/ANPD nº 19/2024) e precisa do aval do encarregado de dados. A chave do serviço fica num intermediário (Apps Script), nunca no portal, e só quem está logado consegue usar.</li><li>Antes de qualquer envio, o portal retira CPF, Cartão SUS, e-mails e telefones.</li><li>Quem decide e salva é sempre uma pessoa.</li></ul>`)}
   ${sec('Quem acessa', `<p>Ferramenta de controle interno da diretoria, sem acesso público. Cada coordenação vê só os seus dados; a diretora vê tudo. Dentro da coordenação, todos veem as entregas, mas só quem está atribuído, a coordenação e a diretora editam. Na versão final, o acesso exige login institucional e essas regras ficam no servidor (regras do Firebase), não só na tela.</p><p>A <b>conta de administração</b> carrega as planilhas, liga o Planner e cuida das contas. Para suporte, ela pode usar <b>Ver como</b>: vê o portal como a superintendência, uma diretora ou um(a) coordenador(a) vê, só para leitura, sem gravar nada. A agenda pessoal, os envios de lembrete, o assistente e os backups de cada pessoa ficam de fora.</p>`)}
   ${sec('Por quanto tempo', `<p>Os registros ficam guardados enquanto forem necessários à gestão das entregas e conforme a tabela de temporalidade de documentos do Estado. Contatos que deixam de ser úteis devem ser excluídos.</p>`)}
   ${sec('Direitos de quem aparece no portal', `<p>Qualquer pessoa citada pode pedir confirmação, acesso, correção ou exclusão dos seus dados (art. 18), pelo canal do Encarregado. Pelo portal, a equipe corrige ou exclui um contato direto na ficha.</p>`)}
@@ -7163,8 +7179,31 @@ function denormalizar(){
 /* ---------- Fotos e iniciais ---------- */
 const iniciais = (nome)=>String(nome||'?').trim().split(/\s+/).filter(Boolean).map((p,i,a)=>i===0||i===a.length-1?p[0]:'').join('').slice(0,2).toUpperCase();
 const corAvatar = (id)=>{ let s=0; for(const c of String(id)) s=(s*31+c.charCodeAt(0))>>>0; return `var(--c-${(s%4)+1})`; };
+/* ---------- Online agora (bolinha verde, como no Teams) ----------
+   Com o portal aberto e a aba à vista, cada pessoa grava a hora a cada 4 minutos em presenca/{id}.
+   Bolinha verde = sinal nos últimos 6 minutos. Quem não quiser aparecer desliga em Meu perfil. */
+const PRES = {
+  t:null, ultimos:'',
+  on(id){ const p = (DB.presenca||[]).find(x=>x.id===id); if(!p || p.oculto==='SIM' || !p.em) return false;
+    return (Date.now() - new Date(String(p.em).replace(' ','T')).getTime()) < 6*60e3; },
+  ids(){ return (DB.presenca||[]).filter(p=>PRES.on(p.id)).map(p=>p.id).sort().join(','); },
+  mudou(){ const a = PRES.ids(); if(a!==PRES.ultimos){ PRES.ultimos = a; agendarRender(); } },
+  oculto(){ return (DB.presenca||[]).find(x=>x.id===EU()?.id)?.oculto==='SIM'; },
+  bater(oculto){
+    if(!NUVEM.on || !NUVEM.pronto || NUVEM.verComo || !EU() || ehAdmin() || !NUVEM.fs) return;
+    if(oculto===undefined && document.visibilityState!=='visible') return;
+    const oc = oculto!==undefined ? (oculto?'SIM':'NÃO') : (PRES.oculto()?'SIM':'NÃO');
+    NUVEM.fs.collection('presenca').doc(EU().id).set({em: oc==='SIM' ? '' : agoraStr(), oculto: oc}).catch(e=>console.warn('presença', e));
+  },
+  iniciar(){ if(PRES.t) return; PRES.bater(); PRES.t = setInterval(()=>{ PRES.bater(); PRES.mudou(); }, 4*60e3);
+    document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible') PRES.bater(); }); }
+};
 function avatar(u, tam){
   const t = tam||28; if(!u) return '';
+  if(PRES.on(u.id)) return `<span class="av-w" title="${esc(u.nome)} · online agora">${avatarBase(u, t)}</span>`;
+  return avatarBase(u, t);
+}
+function avatarBase(u, t){
   return u.foto ? `<img class="avatar" src="${esc(u.foto)}" alt="" width="${t}" height="${t}" style="width:${t}px;height:${t}px" title="${esc(u.nome)}">`
     : `<span class="avatar ini" style="width:${t}px;height:${t}px;font-size:${Math.round(t*0.4)}px;--av:${corAvatar(u.id)}" title="${esc(u.nome)}" aria-hidden="true">${esc(iniciais(u.nome))}</span>`;
 }
@@ -7224,6 +7263,7 @@ function modalPerfil(uid, rasc){
       <p class="note">Escreva ou fale com suas palavras os temas, sistemas e rotinas que você toca. A diretoria usa isso para saber a quem encaminhar cada assunto, e a IA usa para sugerir quem executa uma demanda.</p>
       <p class="lgpd-line">Só o resumo vai para a IA; e-mail e telefone ficam no portal. Não coloque dados de pacientes nem informações pessoais.</p>
       ${!meu ? `<p class="note">Você está editando o perfil de ${esc(u.nome)} como ${ehDiretora()?'diretora':'coordenação'}. O lembrete da manhã só a própria pessoa liga.</p>` : ''}
+      ${meu && NUVEM.on && !ehAdmin() ? `<label class="check-linha"><input type="checkbox" data-act="presenca-mostrar" ${PRES.oculto()?'':'checked'}><span>Mostrar a bolinha verde quando eu estiver com o portal aberto<small>Os colegas veem que você está online agora, como no Teams. Desligado, ninguém vê.</small></span></label>` : ''}
       ${meu ? (()=>{ const ag = (DB.agenda||[]).find(c=>c.removido!=='SIM' && meuContatoAg(c)); return ag ? `<p class="note">Seus telefones nos <b>Contatos da SUBR</b>${ag.ramal?': ramal '+esc(ag.ramal):''}. <button type="button" class="mini" data-act="ag-editar" data-v="${ag.id}">Atualizar</button></p>` : ''; })() : ''}
       ${meu ? `<p class="note">Lembrete da manhã: <b>${lembreteDe(u).ativo?'ligado às '+esc(lembreteDe(u).horario)+', pelo '+nomeCanal(lembreteDe(u).canal):'desligado'}</b>. <button type="button" class="mini" data-act="lembrete-config">Configurar</button></p>` : ''}
       <div class="actions"><button type="button" class="btn" data-act="fechar">Cancelar</button><button type="submit" class="btn primary">Salvar perfil</button></div>
@@ -7620,7 +7660,7 @@ let SL_T = 0;
 function avisoSoLeitura(){ const t = Date.now(); if(t - SL_T < 4000) return; SL_T = t; toast('Ver como: só leitura. Nada foi gravado.'); }
 /* Visto por último: cada pessoa marca no próprio cadastro quando abriu o portal (no máximo uma gravação por hora). */
 function marcarAcesso(){
-  if(!NUVEM.on || !NUVEM.pronto || NUVEM.verComo) return; const eu = DB.usuarios.find(u=>u.id===EU().id); if(!eu || eu.trocar_senha==='SIM' || !ativoU(eu)) return;
+  if(!NUVEM.on || !NUVEM.pronto || NUVEM.verComo) return; PRES.iniciar(); const eu = DB.usuarios.find(u=>u.id===EU().id); if(!eu || eu.trocar_senha==='SIM' || !ativoU(eu)) return;
   const agora = agoraStr(), ult = String(eu.ultimo_acesso||'');
   if(ult && (new Date(agora.replace(' ','T')) - new Date(ult.replace(' ','T'))) < 3600e3) return;
   eu.ultimo_acesso = agora; salvar();
@@ -8118,6 +8158,7 @@ document.addEventListener('change', (ev)=>{
     arq.text().then(t=>{ const n = importarICS(t, 'arquivo'); if(n<0){ toast('Não encontrei compromissos nesse arquivo.'); return; }
       toast(`${n} compromisso${n===1?'':'s'} dos próximos 3 meses trazido${n===1?'':'s'} para Meu dia`); }).catch(()=>toast('Não consegui ler o arquivo.')); ev.target.value=''; }
   if(a==='so-minhas-sir'){ UI.soMinhasSir = ev.target.checked; render(); return; }
+  if(a==='presenca-mostrar'){ PRES.bater(!ev.target.checked); toast(ev.target.checked ? 'Os colegas veem quando você está online.' : 'Pronto: ninguém vê quando você está online.'); return; }
   if(a==='filtro-status'){ UI.filtroStatus=ev.target.value; render(); }
   if(a==='filtro-prior'){ UI.filtroPrior=ev.target.value; render(); }
   if(a==='relescopo'){ UI.relEscopo=ev.target.value; render(); }
