@@ -2674,7 +2674,7 @@ function viewAdmin(){
       <p class="note">${ultPl?`Última sincronização: ${esc(ultPl)}.`:'Ainda sem sincronização real.'}${semBucket?` ${semBucket} card${semBucket>1?'s':''} sem coordenação pelo bucket.`:''}</p>
       ${(()=>{ const l = (DB.cargas||[]).slice().sort((a,b)=>b.criado_em.localeCompare(a.criado_em)).slice(0,4); return l.length?`<ul class="adm-cargas">${l.map(c=>`<li><span class="pill ${c.status==='aplicada'?'ok':c.status==='erro'?'crit':'muted'}">${c.status==='aplicada'?'Aplicada':c.status==='erro'?'Erro':'Na fila'}</span> ${({painel:'Painel SIR', comentarios:'Comentários', chat:'Chat do Planner', planner:'Exportação do Planner'})[c.tipo]||c.tipo} · ${esc(c.criado_em)}${c.resultado?` · ${Object.entries(c.resultado).filter(([k,v])=>v).map(([k,v])=>`${v} ${({novas:'novas',atualizadas:'atualizadas',falas:'falas da SIR',nao_achadas:'não achadas',mensagens:'mensagens',anexos:'anexos',repetidas:'já estavam',cards:'cards'})[k]||k}`).join(', ')}`:''}</li>`).join('')}</ul>`:''; })()}
       <p class="note">Não precisa da planilha para começar: o Planner traz as atividades do plano e cada nível encaminha para o seguinte. A carga do Painel é opcional, para trazer o histórico ou corrigir.</p>
-      <div class="toolbar"><button class="btn primary" data-act="pl-exportar">Trazer do Planner (Excel)</button><button class="btn" data-act="pz-importar">Importar Painel SIR</button><button class="btn" data-act="ac-abrir">Atualizações do chat</button><button class="btn" data-act="pk-rotulos">Rótulos</button></div></section>
+      <div class="toolbar"><button class="btn primary" data-act="pl-exportar">Trazer do Planner (Excel)</button><button class="btn" data-act="pz-importar">Importar Painel SIR</button><button class="btn" data-act="ac-abrir">Atualizações do chat</button><button class="btn" data-act="pk-rotulos">Rótulos</button><button class="btn" data-act="pl-buckets">Buckets</button></div></section>
     <section class="panel"><div class="panel-h"><h2>Contatos da SUBR</h2><span class="pill ${agEx?'muted':'ok'}">${agEx?'Exemplo':'Reais'}</span></div>
       <div class="bk-conta">${num(ag.length,'Contatos')}${num(ag.filter(c=>c.nivel==='central').length,'Nível central')}${num(regionaisAgenda().length,'Regionais')}</div>
       <p class="note">${agAt?`Atualizado em ${fmt(agAt)}. `:''}${Object.entries(fontes).filter(([f])=>f!=='exemplo').map(([f,n])=>`${esc(f==='nivel-central'?'Nível central':f==='DIR'?'Dirigentes':f)} ${n}`).join(' · ')}${susp?` · <b>${susp} e-mail${susp>1?'s':''} a conferir</b>`:''}</p>
@@ -6295,6 +6295,28 @@ function renomearSetorNC(velho, fd){
   salvar(); fechar(); const y = window.scrollY; render(); window.scrollTo(0,y);
   toast(`${sig} renomeado: ${n} contato${n===1?'':'s'} atualizado${n===1?'':'s'}.`);
 }
+/* Buckets do Planner: qual unidade recebe os cards de cada bucket. Bucket novo no Planner? Escreva o nome aqui,
+   igual ao do Planner, e o robô passa a trazer os cards dele para essa unidade. */
+function modalBucketsPlanner(){
+  if(!ehAdmin()) return;
+  const uns = DB.unidades.filter(u=>ativo(u) && ['superintendencia','diretoria','coordenacao'].includes(u.tipo))
+    .sort((a,b)=>(a.tipo==='superintendencia'?0:1)-(b.tipo==='superintendencia'?0:1) || String(diretoriaDe(a.id)||a.id).localeCompare(String(diretoriaDe(b.id)||b.id)) || (a.tipo==='diretoria'?0:1)-(b.tipo==='diretoria'?0:1) || (a.ordem||0)-(b.ordem||0));
+  const vistos = [...new Set(DB.entregas.map(e=>e.planner_bucket).filter(Boolean))].sort();
+  modal(`<div class="modal-h"><div><div class="eyebrow">Planner</div><h2>Buckets do Planner</h2><p class="note">Escreva o nome do bucket exatamente como está no Planner. Os cards desse bucket passam a cair na unidade ao lado (o robô traz na próxima leitura). Deixe em branco a unidade que não tem bucket.</p></div>${xBtn}</div>
+    <form data-form="pl-buckets"><div class="table-scroll"><table class="adm-tab"><thead><tr><th>Unidade</th><th>Bucket do Planner</th></tr></thead><tbody>
+    ${uns.map(u=>`<tr><td><b>${esc(u.sigla)}</b> <small class="note">${esc(u.nome)}</small></td><td><input type="text" name="b_${esc(u.id)}" value="${esc(u.planner_bucket||'')}" maxlength="80" list="pl-bk-vistos" aria-label="Bucket de ${esc(u.sigla)}"></td></tr>`).join('')}
+    </tbody></table></div><datalist id="pl-bk-vistos">${vistos.map(b=>`<option value="${esc(b)}">`).join('')}</datalist>
+    <div class="actions"><span style="flex:1"></span><button type="button" class="btn" data-act="fechar">Cancelar</button><button class="btn primary">Salvar</button></div></form>`, 'cc-modal');
+}
+function salvarBucketsPlanner(fd){
+  if(!ehAdmin()) return;
+  const norm = (b)=>normTxt(b||'').replace(/\s+/g,''), novos = {};
+  DB.unidades.forEach(u=>{ if(('b_'+u.id) in fd) novos[u.id] = String(fd['b_'+u.id]||'').replace(/\s+/g,' ').trim(); });
+  const rep = Object.values(novos).filter(Boolean).map(norm), dup = rep.find((b,i)=>rep.indexOf(b)!==i);
+  if(dup){ toast('Dois setores com o mesmo bucket. Cada bucket vai para uma unidade só.'); return; }
+  let n = 0; Object.entries(novos).forEach(([id,b])=>{ const u = U(id); if(u && (u.planner_bucket||'')!==b){ u.planner_bucket = b; n++; } });
+  salvar(); fechar(); render(); toast(n ? `${n} bucket${n>1?'s':''} atualizado${n>1?'s':''}. Os cards chegam na próxima leitura do robô.` : 'Nada mudou.');
+}
 function salvarContatoAg(f, fd){
   const id = f.dataset.id, nivel = f.dataset.nivel, hoje = hojeISO();
   if(!editaTudoAg()){
@@ -7867,6 +7889,7 @@ document.addEventListener('click', (ev)=>{
   if(a==='nc-setor'){ modalSetorNC(v); return; }
   if(a==='ag-editar'){ modalContatoAg(v); return; }
   if(a==='ag-renomear'){ modalRenomearSetorNC(v); return; }
+  if(a==='pl-buckets'){ modalBucketsPlanner(); return; }
   if(a==='ag-novo'){ const n = el.dataset.n; modalContatoAg(null, n==='central' ? {nivel:'central', sig:v||''} : {nivel:'regional', k:v, sigla:'AGRE'}); return; }
   if(a==='ag-remover'){ if(!editaTudoAg()) return; const c = DB.agenda.find(x=>x.id===v); if(c && confirmarDepois(el, 'Clique de novo para tirar')){ c.removido = 'SIM'; c.editado = 'SIM'; salvar(); fechar(); const y = window.scrollY; render(); window.scrollTo(0,y); toast(`${c.nome.split(' ')[0]} saiu da agenda.`); } return; }
   if(a==='ag-reg-abrir'){ AG.regAbertas.has(v) ? AG.regAbertas.delete(v) : AG.regAbertas.add(v); const y = window.scrollY; render(); window.scrollTo(0,y); return; }
@@ -8260,6 +8283,7 @@ document.addEventListener('submit', (ev)=>{
   }
   if(tipo==='agenda'){ salvarContatoAg(f, fd); return; }
   if(tipo==='ag-renomear'){ renomearSetorNC(f.dataset.v, fd); return; }
+  if(tipo==='pl-buckets'){ salvarBucketsPlanner(fd); return; }
   if(tipo==='contato'){ if(!guardaLGPD([fd.nome, fd.area, fd.assunto])) return;
     const pids = new FormData(f).getAll('pastas');
     const dados = {unidade_id:f.dataset.u,pasta_id:pids[0]||'',pasta_ids:pids,nome:fd.nome.trim(),area:fd.area.trim(),assunto:fd.assunto.trim(),email:fd.email.trim(),telefone:fd.telefone.trim(),agenda_id:f.dataset.ag||''};
