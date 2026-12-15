@@ -973,6 +973,13 @@ button.doc-item:hover{background:color-mix(in srgb,var(--accent-soft) 35%,transp
 .nc-gr-lista{background:var(--surface);border-radius:12px;padding:4px 14px;border:1px solid var(--line)}
 .nc-gr-dentro{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;align-items:start}
 .nc-card .ag-fones > *{white-space:nowrap}
+.tm-tela{background:#f5f5f5;border-radius:14px;padding:18px}
+.tm-msg{display:flex;gap:10px;align-items:flex-start}
+.tm-av{width:32px;height:32px;border-radius:8px;background:#5b5fc7;color:#fff;display:grid;place-items:center;font-size:16px;flex:none}
+.tm-quem{font-size:12px;color:#616161;margin-bottom:4px}.tm-quem .num{margin-left:6px}
+.tm-bolha{background:#fff;border-radius:6px;padding:12px 14px;font-size:14px;line-height:1.5;color:#242424;max-width:460px;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.tm-t{font-weight:700;margin:12px 0 2px}.tm-av-l{margin:12px 0 10px}.tm-link{color:#4f52b2;text-decoration:underline}
+[data-theme="dark"] .tm-tela{background:#1f1f1f}[data-theme="dark"] .tm-bolha{background:#292929;color:#eee}
 .adm-hist summary{cursor:pointer;font-size:13px;color:var(--muted);margin:2px 0 6px}
 .adm-hist[open] summary{margin-bottom:4px}
 .ag-reg-h .nc-ren{margin-left:auto;flex:none}
@@ -1712,7 +1719,7 @@ function consultasNuvem(eu){
   /* em "Ver como" a administração não lê o que é pessoal da pessoa (agenda, envios, assistente, backups) */
   (NUVEM.verComo ? ['notificacoes'] : ['notificacoes','compromissos','envios_whatsapp','registro_ia']).forEach(c=>add(c, col(c).where('usuario_id','==',uid)));
   add('vistos', col('vistos').where(FP(),'==',uid));
-  if(!NUVEM.verComo){ add('agenda_fontes', col('agenda_fontes').where(FP(),'==',uid)); add('backups', col('backups').where('gerado_por','==',uid)); }
+  if(!NUVEM.verComo){ add('agenda_fontes', col('agenda_fontes').where(FP(),'==',uid)); add('backups', col('backups').where('gerado_por','==',uid)); if(eu.papel==='admin') add('backups', col('backups').where('tipo','==','automatico')); }
   const unid = ['pastas','documentos','entregas','atribuicoes','registros','procedimentos','etapas','contatos','reunioes','fila_planner'];
   if(eu.papel==='admin'){ add('cargas', col('cargas').where('criado_por','==',uid)); add('solicitacoes', col('solicitacoes')); }
   else if(eu.papel==='superintendente'){
@@ -4067,7 +4074,7 @@ function montarLembrete(u, dia){
   const prazos = !tem('prazos') ? '—' : d.prazos.length ? d.prazos.slice(0,5).map(e=>`${corta(e.titulo,60)} (${rotuloPrazo(e, dia, d.amanha)})`).join(' • ')+(d.prazos.length>5?` • e mais ${d.prazos.length-5}`:'') : 'nenhum para hoje ou amanhã';
   const avisos = d.avisos ? `${d.avisos} aviso${d.avisos===1?'':'s'} não lido${d.avisos===1?'':'s'} no portal` : 'nenhum aviso novo';
   const vars = [u.nome.split(' ')[0], `${diaSemana(dia)}, ${fmtCurto(dia)}`, agenda, prazos, avisos];
-  const texto = `Bom dia, ${vars[0]}! ☀️\nSeu dia no Portal ${U(CONFIG.raiz).sigla} – ${vars[1]}\n\n📅 Agenda: ${vars[2]}\n⏰ Prazos: ${vars[3]}\n🔔 Avisos: ${vars[4]}\n\nPara parar de receber, responda SAIR.`;
+  const texto = `Bom dia, ${vars[0]}! ☀️\nSeu dia no Portal ${U(CONFIG.raiz).sigla} – ${vars[1]}\n\n📅 Agenda: ${vars[2]}\n⏰ Prazos: ${vars[3]}\n🔔 Avisos: ${vars[4]}${WHATSAPP_LIGADO && lem.canal==='whatsapp' ? '\n\nPara parar de receber, responda SAIR.' : ''}`;
   return {texto, vars};
 }
 
@@ -4147,10 +4154,16 @@ function modalLembrete(){
       <div class="actions"><button type="button" class="btn" data-act="lembrete-previa" style="margin-right:auto">Ver como fica</button><button type="button" class="btn" data-act="fechar">Cancelar</button><button type="submit" class="btn primary">Salvar</button></div>
     </form>`);
 }
+/* Prévia igual à mensagem do Teams (mesmo texto que o robô manda) */
+function previaTeams(v, hora){
+  const bloco = (t, txt)=>txt==='—' ? '' : `<p class="tm-t">${t}</p>${String(txt).split(' • ').map(i=>`<div>• ${esc(i)}</div>`).join('')}`;
+  return `<div class="tm-tela"><div class="tm-msg"><span class="tm-av" aria-hidden="true">⚙</span><div><div class="tm-quem">Fluxos de trabalho <span class="num">${esc(hora)}</span></div>
+    <div class="tm-bolha"><b>Bom dia, ${esc(v[0])}! ☀️</b><div>Seu dia no Portal ${esc(U(CONFIG.raiz).sigla)} · ${esc(v[1])}</div>${bloco('📅 Agenda de hoje', v[2])}${bloco('⏰ Prazos', v[3])}<p class="tm-av-l">🔔 ${esc(v[4])}</p><a class="tm-link">Abrir o Portal ${esc(U(CONFIG.raiz).sigla)}</a></div></div></div></div>`;
+}
 function modalPreviaLembrete(){
-  const eu = EU(), {texto} = montarLembrete(eu, hojeISO()), lem = lembreteDe(eu);
+  const eu = EU(), {texto, vars} = montarLembrete(eu, hojeISO()), lem = lembreteDe(eu);
   modal(`<div class="modal-h"><div><div class="eyebrow">Prévia de hoje</div><h2>Lembrete da manhã</h2><p class="note">${lem.ativo?`Chega sozinho às ${esc(lem.horario)} pelo ${nomeCanal(lem.canal)}.`:'O lembrete está desligado. Esta é só uma prévia.'}</p></div>${xBtn}</div>
-    <div class="wa-tela"><div class="wa-bolha">${esc(texto).replace(/\n/g,'<br>')}<span class="wa-hora num">${esc(lem.horario)}</span></div></div>
+    ${lem.canal==='whatsapp' ? `<div class="wa-tela"><div class="wa-bolha">${esc(texto).replace(/\n/g,'<br>')}<span class="wa-hora num">${esc(lem.horario)}</span></div></div>` : previaTeams(vars, lem.horario)}
     ${lem.canal==='whatsapp'?'<p class="note">Dá para mandar a prévia para você mesmo(a) pelo seu WhatsApp e ver como fica no celular.</p>':''}
     <div class="actions"><button type="button" class="btn" data-act="copiar-texto" data-v="lembrete">Copiar</button>${lem.canal==='whatsapp'?'<button type="button" class="btn primary" data-act="lembrete-teste">Mandar para mim no WhatsApp</button>':''}</div>`);
 }
