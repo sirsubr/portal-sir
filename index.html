@@ -6170,12 +6170,19 @@ function agSubr(){
   if(!us.length) return base;
   const porMail = {}, porNome = {};
   us.forEach(u=>{ if(u.email) porMail[limpaMail(u.email)] = u; [u.nome_completo, u.nome].filter(Boolean).forEach(n=>{ const k = normTxt(n); if(k.includes(' ')) porNome[k] = u; }); });
-  const usados = new Set();
-  const out = base.map(c=>{
+  const usados = new Set(), achaU = (c)=>c.nivel==='central' ? ((c.email && porMail[limpaMail(c.email)]) || porNome[normTxt(c.nome)]) : null;
+  /* a mesma pessoa duas vezes na agenda (planilha + inclusão à mão): fica o registro mais completo, com o que faltar vindo do outro */
+  const grupos = {}; base.forEach(c=>{ const u = achaU(c); if(u) (grupos[u.id] = grupos[u.id] || []).push(c); });
+  const cheio = (c)=>['ramal','masp','aniversario','telefone','celular','email'].filter(k=>c[k]).length + (c.chefia_ag?5:0);
+  const principal = {}, fora = new Set();
+  Object.entries(grupos).forEach(([uid, l])=>{ const o = l.slice().sort((a,b)=>cheio(b)-cheio(a)); principal[uid] = o[0].id; o.slice(1).forEach(x=>fora.add(x.id)); });
+  const out = base.filter(c=>!fora.has(c.id)).map(c=>{
     if(c.nivel!=='central') return c;
-    const u = (c.email && porMail[limpaMail(c.email)]) || porNome[normTxt(c.nome)];
+    const u = achaU(c);
     if(!u || usados.has(u.id)) return c;
     usados.add(u.id);
+    const extra = {}; (grupos[u.id]||[]).filter(x=>x.id!==c.id).forEach(x=>Object.keys(x).forEach(k=>{ if(!c[k] && x[k] && extra[k]===undefined) extra[k] = x[k]; }));
+    c = Object.assign({}, extra, c);
     const setor = setorDoPortal(u.unidade_id);
     return setor ? Object.assign({}, c, {setor, setor_pai:'', cadeia:cadeiaDoPortal(u.unidade_id), chefia:c.chefia_ag || (CHEFE_PAPEL.includes(u.papel)?'SIM':'NÃO'), do_portal:u.id}) : c;
   });
