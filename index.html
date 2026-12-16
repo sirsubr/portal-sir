@@ -1682,7 +1682,12 @@ button.pk-anexo{background:none;border:0;padding:4px 0;font:12.5px var(--pk-font
 @media (max-width:900px){.pk-cols{grid-template-columns:1fr}.pk-chat{border-left:0;border-top:1px solid #edebe9;max-height:none}.pk-esq{max-height:none}.pk-det2{max-height:none}.modal.pk-modal2{overflow:auto}}
 /* cards do quadro mais largos */
 .pk-raia-l .pk-card{flex:0 0 340px}
-.pk-col{flex:0 0 340px}
+.pk-col:not(.pk-raia){flex:0 0 340px}
+.pk-tit-ed{flex:1;font:600 17.5px var(--pk-font);border:1px solid transparent;border-radius:6px;padding:4px 8px;background:transparent}
+.pk-tit-ed:hover,.pk-tit-ed:focus{border-color:var(--line);background:var(--surface)}
+/* botões: um tamanho só no portal inteiro */
+.btn,.btn.small{height:36px;padding:0 14px;font-size:12.5px}
+.btn.lg-link,.btn.link{height:auto}
 </style>
 </head>
 <body>
@@ -2616,7 +2621,7 @@ const corDe = (id)=>{ const u=[...caminho(id)].reverse().find(x=>x.cor); return 
 /* Superintendente: as demandas que ficam na SIR sem estar com ela (ex.: da assessoria do subsecretário) podem sair da vista */
 /* a superintendente pode tirar qualquer card do portal (fica guardado, o robô não traz de novo; no Planner continua) */
 const podeExcluirCard = (e)=>!!e && (ehSuper() || (soPortal(e) && podeGerir(e.unidade_id)));
-const botaoExcluirCard = (e)=>podeExcluirCard(e) ? `<button class="btn danger" data-act="excluir-card" data-v="${e.id}" title="Tira o card do portal para todos. No Planner ele continua.">Excluir card</button>` : '';
+const botaoExcluirCard = (e)=>podeExcluirCard(e) ? `<button class="btn small danger" data-act="excluir-card" data-v="${e.id}" title="Tira o card do portal para todos. No Planner ele continua.">Excluir card</button>` : '';
 const soMinhasSir = (l)=>ehSuper() && UI.soMinhasSir!==false ? l.filter(e=>e.unidade_id!==CONFIG.raiz || atribuidosDe(e.id).includes(EU().id)) : l;
 const entregasDe = (id)=>{ const ids=desc(id); return DB.entregas.filter(e=>ids.includes(e.unidade_id) && (!soAtribuidas() || podeVerEntrega(e))); };
 const pastasDe = (id)=>DB.pastas.filter(p=>p.unidade_id===id);
@@ -6103,17 +6108,17 @@ function modalTarefaPK(id, manterAba){
   const criou = DB.usuarios.find(u=>u.id===e.criado_por);
   const ja = atribuidosDe(e.id);
   const opAt = podeAtribuir(e) ? pessoasAtrib(e.unidade_id).filter(u=>!ja.includes(u.id)) : [];
-  const opCh = soPortal(e) && podeAtribuir(e) ? chefiasTodas().filter(u=>!ja.includes(u.id) && !opAt.some(x=>x.id===u.id)) : [];
+  const opCh = soPortal(e) && podeAtribuir(e) ? chefiasTodas().filter(u=>!ja.includes(u.id) && u.id!==EU().id) : [];
   const podeChat = podeRegistrarPauta(e) || podeEditarEntrega(e);
   const ICO_TAG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 12V4h8l10 10-8 8L3 12z"/><circle cx="7.5" cy="8.5" r="1.3"/></svg>';
   const ICO_PES = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="8" r="3.5"/><path d="M3.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M18 8v6M15 11h6"/></svg>';
   modal(`<div class="pk-det2">
     <div class="pk-top"><span class="pk-top-b">${e.status!=='concluida'&&naoLido(e)?'[Novo] ':''}${esc(bucketDe(e))}${e.regional?` · ${esc(e.regional)}`:''}${corPauta(e)?` · ${bolinha(corPauta(e))} ${esc(COR_PAUTA[corPauta(e)].nome)}`:''}</span>
-      <span class="pk-top-a">${soPortal(e)?TAG_PORTAL:lig?`<span class="note">Planner · ${estadoPlanner(e)}</span>`:''}<button class="btn small" data-act="abrir" data-id="${e.id}">Ficha completa</button>${botaoExcluirCard(e)}${xBtn}</span></div>
+      <span class="pk-top-a">${soPortal(e)?TAG_PORTAL:lig?`<span class="note">Planner · ${estadoPlanner(e)}</span>`:''}<button class="btn small" data-act="resumo" data-id="${e.id}">Resumo para responder</button>${botaoExcluirCard(e)}${xBtn}</span></div>
     <div class="pk-cols">
     <div class="pk-esq">
       ${caixaNovidades(e)}
-      <div class="pk-det-t"><button class="pk-circ grande" data-act="pk-concluir" data-id="${e.id}" aria-label="Concluir">${e.status==='concluida'?ICO.feito:'<span></span>'}</button><h2>${esc(e.titulo)}</h2></div>
+      <div class="pk-det-t"><button class="pk-circ grande" data-act="pk-concluir" data-id="${e.id}" aria-label="Concluir">${e.status==='concluida'?ICO.feito:'<span></span>'}</button>${podeCampos ? `<input class="pk-tit-ed" data-act="pk-campo" data-k="titulo" data-id="${e.id}" value="${esc(e.titulo)}" maxlength="200" aria-label="Título da demanda">` : `<h2>${esc(e.titulo)}</h2>`}</div>
       <p class="pk-meta">${e.criado_em?`Criado em ${fmt(e.criado_em)}${criou?` por ${esc(criou.nome)}`:''}`:''}${e.atualizado_em?` · Última alteração em ${fmt(e.atualizado_em)}`:''}</p>
       <div class="pk-linha-i" title="Rótulos"><span class="pk-ic">${ICO_TAG}</span>${edRotulos(e)}</div>
       <div class="pk-linha-i" title="Pessoas"><span class="pk-ic">${ICO_PES}</span><div class="pk-pessoas">${ps.map(u=>{ const so = !chefia && lig && !doPlanner(e.id, u.id), outro = u.unidade_id!==e.unidade_id;
@@ -6132,6 +6137,8 @@ function modalTarefaPK(id, manterAba){
         <label>Prazo final<input type="date" data-act="pk-campo" data-k="prazo" data-id="${e.id}" value="${e.prazo||''}" ${podeStatus?'':'disabled'}></label>
         <label>Bucket<input value="${esc(bucketDe(e))}" disabled></label>
         <label>Coordenação<input value="${esc(U(e.unidade_id)?.sigla||'')}" disabled></label>
+        ${!lig ? `<label>Pasta<select data-act="pk-campo" data-k="pasta_id" data-id="${e.id}" ${ger?'':'disabled'}><option value="">Sem pasta</option>${optsPastas(e.unidade_id, e.pasta_id)}</select></label>` : ''}
+        <label>Impedimento<input data-act="pk-campo" data-k="impedimento" data-id="${e.id}" value="${esc(e.impedimento||'')}" maxlength="300" placeholder="Nada travando" ${podeStatus?'':'disabled'}></label>
       </div>
       <div class="pk-det-s"><span class="pk-lab2">Lista de verificação ${ck.length?`<small>${ck.filter(c=>c.ok).length}/${ck.length}</small>`:''} ${fonte}</span>
         ${ck.map((c,i)=>`<label class="pk-ck"><input type="checkbox" data-act="pk-ck" data-id="${e.id}" data-v="${i}" ${c.ok?'checked':''} ${podeChecklist(e)?'':'disabled'}><span class="${c.ok?'ok':''}">${esc(c.t)}</span></label>`).join('')}
@@ -6244,6 +6251,10 @@ function mudarCampoPK(e, k, v){
   else if(k==='prazo'){ if(!(podeGerir(e.unidade_id)||ehSuper()||podeEditarEntrega(e))) return; e.prazo = v; }
   else if(k==='prioridade'){ if(!podeGerir(e.unidade_id)) return; e.prioridade = v; }
   else if(k==='inicio'){ if(!podeGerir(e.unidade_id)) return; e.inicio = v; }
+  else if(k==='titulo'){ if(ligadaPlanner(e) || !podeGerir(e.unidade_id)) return; v = String(v||'').trim(); if(!v || !guardaLGPD([v])) return; e.titulo = corta(v,200); }
+  else if(k==='pasta_id'){ if(ligadaPlanner(e) || !podeGerir(e.unidade_id)) return; e.pasta_id = v; }
+  else if(k==='impedimento'){ if(!(podeGerir(e.unidade_id)||ehSuper()||podeEditarEntrega(e))) return; v = String(v||'').trim(); if(!guardaLGPD([v])) return; e.impedimento = corta(v,300); }
+  else return;
   Object.assign(e, {atualizado_em:hojeISO(), ultima_mov:hojeISO()});
   marcarSIR(e);
   marcarLido([e.id]);
@@ -8268,7 +8279,7 @@ document.addEventListener('click', (ev)=>{
   if(a==='cc-abrir'){ return; modalColarChat(el.dataset.id); return; }
   if(a==='cc-separar'){ previaChat(); return; }
   if(a==='cc-gravar'){ gravarChat(); return; }
-  if(a==='abrir'){ USO.marcar('abertas', el.dataset.id); if(el.closest('#chat-panel') && innerWidth<900) $('#chat-fab')?.click(); return modalEntrega(el.dataset.id); }
+  if(a==='abrir'){ USO.marcar('abertas', el.dataset.id); if(el.closest('#chat-panel') && innerWidth<900) $('#chat-fab')?.click(); return modalTarefaPK(el.dataset.id); }
   if(a==='as-esquecer'){ USO.esquecer(); renderChat(); toast('Pronto: o assistente esqueceu os seus atalhos.'); return; }
   if(a==='enc-fica'){ ficarAqui(v, el.dataset.x==='1'); return; }
   if(a==='ag-aba'){ AG.aba = v; render(); return; }
@@ -8523,7 +8534,7 @@ document.addEventListener('change', (ev)=>{
   const a = ev.target.dataset.act;
   if(a==='filtro'){ UI.filtroPasta=ev.target.value; render(); }
   if(a==='pz-f'){ PZ[ev.target.dataset.k] = ev.target.value; if(ev.target.dataset.k==='fDir') PZ.fCoord=''; render(); }
-  if(a==='pk-campo'){ const e = E(ev.target.dataset.id); if(e){ mudarCampoPK(e, ev.target.dataset.k, ev.target.value); render(); modalTarefaPK(e.id); } }
+  if(a==='pk-campo'){ const e = E(ev.target.dataset.id); if(e){ mudarCampoPK(e, ev.target.dataset.k, ev.target.value); render(); modalTarefaPK(e.id, true); } }
   if(a==='pk-ck' || a==='mt-ck'){ const e = E(ev.target.dataset.id); if(e && podeChecklist(e)){ const i = +ev.target.dataset.v, l = checklistDe(e).slice(); l[i] = {...l[i], ok:ev.target.checked, feito_em:ev.target.checked?hojeISO():''};
       aplicarChecklist(e, l, ev.target.checked ? `✓ ${l[i].t} (${l.filter(c=>c.ok).length}/${l.length})` : ''); render(); if(a==='pk-ck') modalTarefaPK(e.id); else modalEntrega(e.id); } }
   if(a==='pk-chefia-add'){ const e = E(ev.target.dataset.id), uid = ev.target.value; if(e && uid && soPortal(e) && podeAtribuir(e) && chefiasTodas().some(c=>c.id===uid) && !atribuidosDe(e.id).includes(uid)){
