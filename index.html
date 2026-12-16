@@ -4581,8 +4581,9 @@ function estadoPlanner(e){
   if(!e) return '';
   if(retidoPlanner(e)) return `<span class="pill warn">Aguardando revisão de ${esc(nomeU(e.planner_reter_por)||'quem registrou')} antes do Planner</span>`;
   if(e.planner_sync==='na fila') return '<span class="pill warn">Aguardando envio ao Planner</span>';
-  if(e.planner_sync==='lançado à mão') return `<span class="pill ok">Lançado à mão no Planner</span> <span class="note">${esc(e.planner_sync_em||'')}</span>`;
-  if(e.planner_sync==='sincronizado') return `<span class="pill ok">Planner atualizado</span> <span class="note">${esc(e.planner_sync_em||'')}</span>`;
+  const quando = (t)=>{ const m = String(t||'').match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/); return m ? ` em ${m[3]}/${m[2]}/${m[1]} às ${m[4]}:${m[5]}` : (t?` em ${esc(t)}`:''); };
+  if(e.planner_sync==='lançado à mão') return `<span class="pill ok" title="Última vez que o que foi registrado no portal foi lançado no Planner">Lançado no Planner${quando(e.planner_sync_em)}</span>`;
+  if(e.planner_sync==='sincronizado') return `<span class="pill ok" title="Última vez que o que foi registrado no portal foi lançado no Planner">Enviado ao Planner${quando(e.planner_sync_em)}</span>`;
   return e.planner_id ? '<span class="pill muted">Ligada ao Planner</span>' : '';
 }
 /* Na janela da entrega: o que vem do card do Planner (rótulos, anotações e anexos), como lá */
