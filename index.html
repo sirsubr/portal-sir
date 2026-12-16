@@ -1642,6 +1642,47 @@ body.sem-sessao #chat-btn, body.sem-sessao .chat-fab, body.sem-sessao .chat{disp
 .nd-link{display:grid;grid-template-columns:2fr 1fr;gap:8px;margin-bottom:8px}
 .nd-ia{margin:0 0 6px}.nd-modal{max-width:760px}
 .nd-ans{display:flex;flex-direction:column;gap:4px}
+.modal.pk-modal2{max-width:1180px;width:min(1180px,97vw);padding:0;overflow:hidden}
+.pk-det2{display:flex;flex-direction:column;max-height:92vh}
+.pk-top{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 18px;border-bottom:1px solid #edebe9}
+.pk-top-b{font-size:13px;color:var(--muted)}.pk-top-a{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pk-cols{display:grid;grid-template-columns:minmax(0,1fr) 340px;min-height:0;flex:1}
+.pk-esq{padding:16px 22px 22px;overflow:auto;display:flex;flex-direction:column;gap:12px;max-height:calc(92vh - 56px)}
+.pk-meta{font-size:12px;color:var(--muted);margin:-6px 0 0 36px}
+.pk-linha-i{display:flex;align-items:center;gap:12px;min-height:32px}
+.pk-ic{flex:0 0 22px;display:grid;place-items:center;color:#605e5c}
+.pk-linha-i .pk-pessoas{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pk-pessoa small{color:var(--muted)}
+.pk-abas2{display:flex;gap:8px;margin-top:4px}
+.pk-abas2 button{border:0;border-radius:999px;padding:8px 16px;background:#f3f2f1;font:600 13px var(--pk-font);color:#323130;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.pk-abas2 button.on{background:#5b5fc7;color:#fff}
+.pk-abas2 button svg{width:15px;height:15px}
+.pk-det-g2{display:grid;grid-template-columns:1fr 1fr;gap:12px 20px}
+.pk-det-g2 label{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:600;color:#323130}
+.pk-lab2{font-size:15px;font-weight:700;color:#323130;display:flex;gap:8px;align-items:center}.pk-lab2 small{font-weight:400;color:var(--muted)}
+.pk-ck-novo{display:flex;gap:10px;align-items:center}.pk-ck-novo input{flex:1}
+.pk-circ-v{width:16px;height:16px;border:1.5px solid #8a8886;border-radius:50%;flex:0 0 16px}
+.pk-notas-ed{width:100%;font:14px/1.5 var(--pk-font)}
+.pk-an-l{display:flex;align-items:center;gap:6px}.pk-an-l .pk-anexo{flex:1}
+button.pk-anexo{background:none;border:0;padding:4px 0;font:12.5px var(--pk-font);color:#0f6cbd;text-align:left;cursor:pointer}
+.pk-an-novo{display:grid;grid-template-columns:2fr 1fr auto;gap:8px}
+.pk-chat{background:#faf9f8;border-left:1px solid #edebe9;display:flex;flex-direction:column;min-height:0;max-height:calc(92vh - 56px)}
+.pk-chat-h{font-weight:700;font-size:15px;padding:14px 16px 8px}
+.pk-chat-l{flex:1;overflow:auto;padding:4px 14px 10px;display:flex;flex-direction:column;gap:10px;min-height:260px}
+.pk-msg{background:#fff;border:1px solid #edebe9;border-radius:10px;padding:8px 10px;max-width:94%}
+.pk-msg.minha{align-self:flex-end;background:#e8ebfa;border-color:#d6dbf6}
+.pk-det2 .pk-rot{max-width:none}
+.pk-msg.pl{border-left:3px solid #5b5fc7}
+.pk-msg-h{font-size:11.5px;color:var(--muted)}.pk-msg-h b{color:#323130}
+.pk-msg p{margin:3px 0 0;font-size:13px;line-height:1.45}
+.pk-chat-v{margin:auto;text-align:center;display:flex;flex-direction:column;gap:6px;color:var(--muted);font-size:13px;padding:30px 10px}.pk-chat-v b{color:#323130;font-size:14px}
+.pk-chat-in{border-top:1px solid #edebe9;padding:10px 12px;display:flex;flex-direction:column;gap:8px;background:#fff}
+.pk-chat-in .pz-voz textarea{width:100%}
+.pk-chat-in .btn{align-self:flex-end}
+@media (max-width:900px){.pk-cols{grid-template-columns:1fr}.pk-chat{border-left:0;border-top:1px solid #edebe9;max-height:none}.pk-esq{max-height:none}.pk-det2{max-height:none}.modal.pk-modal2{overflow:auto}}
+/* cards do quadro mais largos */
+.pk-raia-l .pk-card{flex:0 0 340px}
+.pk-col{flex:0 0 340px}
 </style>
 </head>
 <body>
@@ -2381,7 +2422,7 @@ const MANUAIS = {
   coordenador: {titulo:'Coordenação', resumo:'Para distribuir as entregas, acompanhar a equipe e manter pastas, como fazemos e contatos em dia.', corpo:()=>[
     secM('Sua coordenação', itens(['No menu, a sigla da coordenação abre as abas: <b>Visão geral</b>, <b>Esteira de entregas</b>, <b>Pastas e documentos</b>, <b>Como fazemos</b>, <b>Contatos</b> e <b>Equipe</b>.', 'Você vê e edita tudo da coordenação. As outras coordenações não aparecem para você.'])),
     secM('Distribuir uma entrega', passos(['Card do Planner chega com quem foi marcado lá. O que chega sem ninguém (ou encaminhado pela direção) aparece em <b>Esperando responsável</b>, na Visão geral. Abra e marque quem faz.', 'Para algo novo, <b>Nova entrega</b>: título, o que foi pedido, pasta, prazo e prioridade.', 'Em <b>quem faz</b>, escolha uma ou mais pessoas. Pode ser alguém de outra coordenação, como apoio: essa pessoa vê e edita só essa entrega.', 'A pessoa recebe no sininho. Troque o responsável quando quiser.'])),
-    secM('Acompanhar', itens(['<b>Esteira de entregas:</b> por status, com o que está atrasado e o que travou.', '<b>Impedimento:</b> aparece em destaque. Resolva ou leve à direção.', '<b>Em validação:</b> a pessoa terminou e pediu conferência. Confira e conclua.', 'O <b>percentual</b> anda sozinho quando a entrega tem mini tarefas.'])),
+    secM('Acompanhar', itens(['<b>Esteira de entregas:</b> por status, com o que está atrasado e o que travou.', '<b>Impedimento:</b> aparece em destaque. Resolva ou leve à direção.', '<b>Em validação:</b> a pessoa terminou e pediu conferência. Confira e conclua.', 'O <b>percentual</b> anda sozinho quando a entrega tem lista de verificação.'])),
     secM('Cards do Planner', itens(['Os cards do bucket da coordenação chegam sozinhos, com comentários e anexos, já com quem foi marcado no Planner como responsável.', 'A equipe atualiza no portal, não no Planner: a superintendência lê e responde ao subsecretário.', 'Para a equipe ajudar num card, abra o card e escolha a pessoa em <b>+ pessoa da equipe</b>. Ela recebe a tarefa e um aviso, só no portal: o Planner não muda. Para tirar, clique no × ao lado do nome (só dá para tirar quem foi colocado pelo portal).', 'Aqui você atualiza o andamento. Título, prazo, rótulos e checklist vêm do Planner e só mudam lá.', 'O que for dito na reunião da SIR sobre o card aparece no histórico dele.'])),
     secM('Pastas e documentos', passos(['<b>Nova pasta</b>: nome, grupo e para que serve. Use um modelo quando houver (ex.: plano de investimento).', 'Em cada pasta, coloque os documentos: link do SharePoint, Drive ou site, ou anexe o arquivo (até 10 MB).', 'Ligue as entregas e os contatos à pasta para tudo ficar junto.'])),
     secM('Como fazemos', passos(['<b>Explicar atividade</b>: fale ou escreva como a atividade é feita, do começo ao fim.', 'O portal transforma em etapas. Corrija falando ou digitando.', 'Salve. Fica no Guia de chegada para quem entrar na equipe.'])),
@@ -2393,7 +2434,7 @@ const MANUAIS = {
     secM('Por onde começar', passos(['Recebeu senha provisória? No primeiro acesso, o portal pede para você criar a sua.', 'Abra <b>Meu perfil</b> (clique na sua foto) e escreva um resumo do que você faz.', 'Veja <b>Meu dia</b>: o que vence, o que mudou e onde você foi marcado(a).', 'Entre na sua coordenação, pelo menu, e confira as entregas em que você está.'])),
     secM('Cards do Planner', itens(['Se o subsecretário marcou você num card do Planner, ou a coordenação colocou você num card pelo portal, a atividade aparece em <b>Meu dia › Minhas tarefas</b>, com aviso no sininho.', 'Atualize <b>no portal</b>, não no Planner: a superintendência lê e responde ao subsecretário.', 'Título, prazo e checklist vêm do Planner e só mudam lá.'])),
     secM('Atualizar uma entrega', passos(['Clique na entrega.', 'Escreva o que andou, ou toque em <b>Falar</b> e conte. Dá para marcar alguém com <b>@</b>.', 'Ajuste o <b>status</b> (não iniciado, em andamento, concluído) e o prazo, se combinado.', 'Travou? Descreva em <b>Impedimento</b>. A coordenação e a direção veem em destaque.', 'Terminou? Peça <b>validação</b>: a coordenação confere e conclui.'])),
-    secM('Mini tarefas', itens(['Dentro da entrega, crie a lista do que falta fazer (Enter adiciona).', 'Marque cada uma quando terminar. O percentual da entrega anda sozinho.', 'Em card do Planner, as mini tarefas são o checklist de lá.'])),
+    secM('Lista de verificação', itens(['Dentro da entrega, crie a lista do que falta fazer (Enter adiciona).', 'Marque cada uma quando terminar. O percentual da entrega anda sozinho.', 'Em card do Planner, as itens da lista são o checklist de lá.'])),
     secM('Apoio a outra coordenação', itens(['Se você foi chamado(a) para ajudar em outra coordenação, a entrega aparece em <b>Minhas demandas</b>.', 'Você vê e atualiza só essa entrega, não o resto da outra coordenação.'])),
     secM('Pastas, como fazemos e contatos', itens(['<b>Pastas e documentos:</b> coloque os links e arquivos da sua linha de trabalho na pasta certa.', '<b>Como fazemos:</b> descreva, falando, como você faz cada atividade. Ajuda muito quem chega.', '<b>Contatos:</b> registre quem procurar e como a pessoa ajuda; dá para buscar na agenda da SUBR.'])),
     secM('Ao sair ou mudar de função', itens(['Antes de sair, confira se as suas atividades estão no <b>Como fazemos</b> e as entregas, atualizadas.', 'Em <b>Backup e passagem</b>, baixe o seu pacote de passagem para entregar a quem fica.'])),
@@ -2574,7 +2615,8 @@ const folhas = (id)=>desc(id).filter(x=>!filhos(x).length);
 const corDe = (id)=>{ const u=[...caminho(id)].reverse().find(x=>x.cor); return u?`var(--c-${u.cor})`:'var(--accent)'; };
 /* Superintendente: as demandas que ficam na SIR sem estar com ela (ex.: da assessoria do subsecretário) podem sair da vista */
 /* a superintendente pode tirar qualquer card do portal (fica guardado, o robô não traz de novo; no Planner continua) */
-const botaoExcluirCard = (e)=>ehSuper() ? `<button class="btn danger" data-act="excluir-card" data-v="${e.id}" title="Tira o card do portal para todos. No Planner ele continua.">Excluir card</button>` : '';
+const podeExcluirCard = (e)=>!!e && (ehSuper() || (soPortal(e) && podeGerir(e.unidade_id)));
+const botaoExcluirCard = (e)=>podeExcluirCard(e) ? `<button class="btn danger" data-act="excluir-card" data-v="${e.id}" title="Tira o card do portal para todos. No Planner ele continua.">Excluir card</button>` : '';
 const soMinhasSir = (l)=>ehSuper() && UI.soMinhasSir!==false ? l.filter(e=>e.unidade_id!==CONFIG.raiz || atribuidosDe(e.id).includes(EU().id)) : l;
 const entregasDe = (id)=>{ const ids=desc(id); return DB.entregas.filter(e=>ids.includes(e.unidade_id) && (!soAtribuidas() || podeVerEntrega(e))); };
 const pastasDe = (id)=>DB.pastas.filter(p=>p.unidade_id===id);
@@ -5849,7 +5891,7 @@ function bucketDe(e){
 }
 const ordemBucket = (b)=>{ const i = BUCKETS_ORDEM.findIndex(x=>normTxt(x).replace(/\s+/g,'')===normTxt(b).replace(/\s+/g,'')); return i<0 ? 50 : i; };
 const checklistDe = (e)=>Array.isArray(e.checklist) ? e.checklist : [];
-const anexosDe = (e)=>Array.isArray(e.anexos) ? e.anexos : [];
+const anexosDe = (e)=>[...(Array.isArray(e.anexos) ? e.anexos : []), ...(Array.isArray(e.anexos_portal) ? e.anexos_portal : [])];
 /* Card criado no portal (não está no Planner): fundo verde, para a SIR ver de cara */
 const soPortal = (e)=>!!e && !ligadaPlanner(e) && !!e.origem && e.origem!=='planilha';
 const TAG_PORTAL = '<span class="tag-portal">Só no portal</span>';
@@ -6046,44 +6088,70 @@ function edRotulos(e, semBase){
     ${pode?`<select data-act="pk-rot-add" data-id="${e.id}" aria-label="Adicionar rótulo"><option value="">+ rótulo</option>${ops.map(r=>`<option>${esc(r)}</option>`).join('')}<option value="__novo">Criar outro rótulo…</option></select>`:''}</div>`;
 }
 /* ---------- Detalhe da tarefa, como no Planner ---------- */
-function modalTarefaPK(id){
+/* Chefias de qualquer setor, para demandas multissetoriais do portal: "Renata (DMPS)" */
+const chefiasTodas = ()=>pessoasAtivas().filter(u=>['coordenador','diretora','superintendente'].includes(u.papel)).sort((a,b)=>String(U(a.unidade_id)?.sigla).localeCompare(String(U(b.unidade_id)?.sigla))||a.nome.localeCompare(b.nome,'pt'));
+const podeAnexar = (e)=>!!e && (podeGerir(e.unidade_id) || ehSuper()) && !NUVEM.verComo;
+const PK = {aba:'det'};
+function modalTarefaPK(id, manterAba){
   const e = E(id); if(!e) return;
-  lerAoAbrir(e);
+  lerAoAbrir(e); if(!manterAba) PK.aba = 'det';
   const lig = !!e.planner_id && !/^(exemplo|simulado|teste)/.test(e.planner_id), ger = podeGerir(e.unidade_id), sup = ehSuper();
   const podeStatus = ger || sup || podeEditarEntrega(e), podeCampos = !lig && ger;
-  const {l:ps, chefia} = pessoasCard(e), ck = checklistDe(e), an = anexosDe(e), regs = registrosDe(e.id).slice(0,12);
+  const {l:ps, chefia} = pessoasCard(e), ck = checklistDe(e), an = anexosDe(e);
+  const regs = registrosDe(e.id).slice(0,40).reverse();
   const fonte = lig ? '<span class="pk-fonte">vem do Planner</span>' : '';
-  modal(`<div class="pk-det">
-    <div class="pk-det-h"><span class="note">${esc(bucketDe(e))}${e.regional?` · ${esc(e.regional)}`:''}${corPauta(e)?` · ${bolinha(corPauta(e))} ${esc(COR_PAUTA[corPauta(e)].nome)}`:''}</span>${xBtn}</div>
-    ${caixaNovidades(e)}
-    <div class="pk-det-t"><button class="pk-circ grande" data-act="pk-concluir" data-id="${e.id}" aria-label="Concluir">${e.status==='concluida'?ICO.feito:'<span></span>'}</button><h2>${esc(e.titulo)}</h2></div>
-    ${sup ? `<div class="pk-det-l"><span class="pk-lab">Prioridade da semana</span><div><button class="btn small ${prioSIR(e)?'primary':''}" data-act="pk-prio-sir" data-id="${e.id}" aria-pressed="${prioSIR(e)?'true':'false'}">${prioSIR(e)?'★ Prioridade da semana':'☆ Marcar como prioridade da semana'}</button></div></div>` : prioSIR(e) ? `<div class="pk-det-l"><span class="pk-lab">Prioridade da semana</span><div>${estrelaSIR(e)}</div></div>` : ''}
-    <div class="pk-det-l"><span class="pk-lab">${chefia?'Chefia da área':'Atribuído a'}</span><div class="pk-pessoas">${ps.map(u=>{ const so = !chefia && lig && !doPlanner(e.id, u.id);
-      return `<span class="pk-pessoa">${avatar(u,28)}${esc(u.nome)}${so?'<small class="pk-so">só no portal</small>':''}${!chefia && !doPlanner(e.id, u.id) && podeAtribuir(e) && escopoAtrib().includes(u.unidade_id)?`<button class="pk-x" data-act="pk-at-rm" data-id="${e.id}" data-u="${u.id}" aria-label="Tirar ${esc(u.nome)} da tarefa">×</button>`:''}</span>`; }).join('')||'<span class="note">Ninguém</span>'}
-      ${podeAtribuir(e) ? (()=>{ const ja = atribuidosDe(e.id), op = pessoasAtrib(e.unidade_id).filter(u=>!ja.includes(u.id)); return op.length ? `<select class="pk-at-add" data-act="pk-at-add" data-id="${e.id}" aria-label="Atribuir à equipe"><option value="">+ atribuir à equipe</option>${op.map(u=>`<option value="${u.id}">${esc(u.nome)}${u.unidade_id!==e.unidade_id?' · '+esc(U(u.unidade_id)?.sigla||''):''}</option>`).join('')}</select>` : ''; })() : ''}</div></div>
-    ${ger && lig ? '<p class="note pk-at-nota">Quem você coloca aqui recebe a tarefa só no portal, para ajudar na atualização. O Planner não muda.</p>' : ''}
-    <div class="pk-det-l"><span class="pk-lab">Rótulos</span>${edRotulos(e)}</div>
-    <div class="pk-det-g">
-      <label>Bucket<input value="${esc(bucketDe(e))}" disabled></label>
-      <label>Progresso<select data-act="pk-campo" data-k="status" data-id="${e.id}" ${podeStatus?'':'disabled'}>${DB.status.map(s=>`<option value="${s.id}" ${e.status===s.id?'selected':''}>${esc(s.nome)}</option>`).join('')}</select></label>
-      <label>Prioridade<select data-act="pk-campo" data-k="prioridade" data-id="${e.id}" ${ger?'':'disabled'}>${DB.prioridades.map(p=>`<option value="${p.id}" ${e.prioridade===p.id?'selected':''}>${esc(p.nome)}</option>`).join('')}</select></label>
-      <label>Data de início<input type="date" data-act="pk-campo" data-k="inicio" data-id="${e.id}" value="${e.inicio||''}" ${podeCampos?'':'disabled'}></label>
-      <label>Data de conclusão<input type="date" data-act="pk-campo" data-k="prazo" data-id="${e.id}" value="${e.prazo||''}" ${podeStatus?'':'disabled'}></label>
+  const criou = DB.usuarios.find(u=>u.id===e.criado_por);
+  const ja = atribuidosDe(e.id);
+  const opAt = podeAtribuir(e) ? pessoasAtrib(e.unidade_id).filter(u=>!ja.includes(u.id)) : [];
+  const opCh = soPortal(e) && podeAtribuir(e) ? chefiasTodas().filter(u=>!ja.includes(u.id) && !opAt.some(x=>x.id===u.id)) : [];
+  const podeChat = podeRegistrarPauta(e) || podeEditarEntrega(e);
+  const ICO_TAG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 12V4h8l10 10-8 8L3 12z"/><circle cx="7.5" cy="8.5" r="1.3"/></svg>';
+  const ICO_PES = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="8" r="3.5"/><path d="M3.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M18 8v6M15 11h6"/></svg>';
+  modal(`<div class="pk-det2">
+    <div class="pk-top"><span class="pk-top-b">${e.status!=='concluida'&&naoLido(e)?'[Novo] ':''}${esc(bucketDe(e))}${e.regional?` · ${esc(e.regional)}`:''}${corPauta(e)?` · ${bolinha(corPauta(e))} ${esc(COR_PAUTA[corPauta(e)].nome)}`:''}</span>
+      <span class="pk-top-a">${soPortal(e)?TAG_PORTAL:lig?`<span class="note">Planner · ${estadoPlanner(e)}</span>`:''}<button class="btn small" data-act="abrir" data-id="${e.id}">Ficha completa</button>${botaoExcluirCard(e)}${xBtn}</span></div>
+    <div class="pk-cols">
+    <div class="pk-esq">
+      ${caixaNovidades(e)}
+      <div class="pk-det-t"><button class="pk-circ grande" data-act="pk-concluir" data-id="${e.id}" aria-label="Concluir">${e.status==='concluida'?ICO.feito:'<span></span>'}</button><h2>${esc(e.titulo)}</h2></div>
+      <p class="pk-meta">${e.criado_em?`Criado em ${fmt(e.criado_em)}${criou?` por ${esc(criou.nome)}`:''}`:''}${e.atualizado_em?` · Última alteração em ${fmt(e.atualizado_em)}`:''}</p>
+      <div class="pk-linha-i" title="Rótulos"><span class="pk-ic">${ICO_TAG}</span>${edRotulos(e)}</div>
+      <div class="pk-linha-i" title="Pessoas"><span class="pk-ic">${ICO_PES}</span><div class="pk-pessoas">${ps.map(u=>{ const so = !chefia && lig && !doPlanner(e.id, u.id), outro = u.unidade_id!==e.unidade_id;
+          const tira = !chefia && !doPlanner(e.id, u.id) && podeAtribuir(e) && (escopoAtrib().includes(u.unidade_id) || (soPortal(e) && chefiasTodas().some(c=>c.id===u.id)));
+          return `<span class="pk-pessoa" title="${esc(u.nome)} · ${esc(U(u.unidade_id)?.sigla||'')}">${avatar(u,26)}${esc(u.nome)}${outro?` <small>(${esc(U(u.unidade_id)?.sigla||'')})</small>`:''}${so?'<small class="pk-so">só no portal</small>':''}${tira?`<button class="pk-x" data-act="pk-at-rm" data-id="${e.id}" data-u="${u.id}" aria-label="Tirar ${esc(u.nome)}">×</button>`:''}</span>`; }).join('')||'<span class="note">Ninguém atribuído</span>'}
+        ${opAt.length?`<select class="pk-at-add" data-act="pk-at-add" data-id="${e.id}" aria-label="Atribuir à equipe"><option value="">+ atribuir à equipe</option>${opAt.map(u=>`<option value="${u.id}">${esc(u.nome)}${u.unidade_id!==e.unidade_id?' ('+esc(U(u.unidade_id)?.sigla||'')+')':''}</option>`).join('')}</select>`:''}
+        ${opCh.length?`<select class="pk-at-add" data-act="pk-chefia-add" data-id="${e.id}" aria-label="Marcar chefia de outro setor"><option value="">+ marcar chefia</option>${opCh.map(u=>`<option value="${u.id}">${esc(u.nome)} (${esc(U(u.unidade_id)?.sigla||'')})</option>`).join('')}</select>`:''}</div></div>
+      ${ger && lig ? '<p class="note pk-at-nota">Quem você coloca aqui recebe a tarefa só no portal. O Planner não muda.</p>' : ''}
+      ${sup ? `<div class="pk-linha-i"><span class="pk-ic">★</span><button class="btn small ${prioSIR(e)?'primary':''}" data-act="pk-prio-sir" data-id="${e.id}" aria-pressed="${prioSIR(e)?'true':'false'}">${prioSIR(e)?'★ Prioridade da semana':'☆ Marcar como prioridade da semana'}</button></div>` : ''}
+      <div class="pk-abas2" role="tablist"><button role="tab" class="${PK.aba==='det'?'on':''}" data-act="pk-aba" data-v="det" data-id="${e.id}" aria-selected="${PK.aba==='det'}">Detalhes da tarefa</button><button role="tab" class="${PK.aba==='an'?'on':''}" data-act="pk-aba" data-v="an" data-id="${e.id}" aria-selected="${PK.aba==='an'}">${ICO.clip} Anexos${an.length?` (${an.length})`:''}</button></div>
+      ${PK.aba==='det' ? `
+      <div class="pk-det-g2">
+        <label>Status<select data-act="pk-campo" data-k="status" data-id="${e.id}" ${podeStatus?'':'disabled'}>${DB.status.map(s=>`<option value="${s.id}" ${e.status===s.id?'selected':''}>${esc(s.nome)}</option>`).join('')}</select></label>
+        <label>Prioridade<select data-act="pk-campo" data-k="prioridade" data-id="${e.id}" ${ger?'':'disabled'}>${DB.prioridades.map(p=>`<option value="${p.id}" ${e.prioridade===p.id?'selected':''}>${esc(p.nome)}</option>`).join('')}</select></label>
+        <label>Data de início<input type="date" data-act="pk-campo" data-k="inicio" data-id="${e.id}" value="${e.inicio||''}" ${podeCampos?'':'disabled'}></label>
+        <label>Prazo final<input type="date" data-act="pk-campo" data-k="prazo" data-id="${e.id}" value="${e.prazo||''}" ${podeStatus?'':'disabled'}></label>
+        <label>Bucket<input value="${esc(bucketDe(e))}" disabled></label>
+        <label>Coordenação<input value="${esc(U(e.unidade_id)?.sigla||'')}" disabled></label>
+      </div>
+      <div class="pk-det-s"><span class="pk-lab2">Lista de verificação ${ck.length?`<small>${ck.filter(c=>c.ok).length}/${ck.length}</small>`:''} ${fonte}</span>
+        ${ck.map((c,i)=>`<label class="pk-ck"><input type="checkbox" data-act="pk-ck" data-id="${e.id}" data-v="${i}" ${c.ok?'checked':''} ${podeChecklist(e)?'':'disabled'}><span class="${c.ok?'ok':''}">${esc(c.t)}</span></label>`).join('')}
+        ${podeChecklist(e)?`<div class="pk-ck-novo"><span class="pk-circ-v"></span><input id="pk-ck-novo" placeholder="Adicionar um item" data-enter="pk-ck-add" data-id="${e.id}" aria-label="Novo item da lista"><button class="btn small" data-act="pk-ck-add" data-id="${e.id}">Adicionar</button></div>`:(!ck.length?'<p class="note">Sem itens.</p>':'')}</div>
+      <div class="pk-det-s"><span class="pk-lab2">Anotações ${fonte}</span>
+        ${lig ? (e.notas_planner?`<p class="pk-notas">${esc(e.notas_planner).replace(/\n/g,'<br>')}</p>`:'<p class="note">Sem anotações no Planner.</p>')
+          : podeCampos ? `<textarea id="pk-notas" class="pk-notas-ed" rows="4" maxlength="4000" placeholder="Escreva o contexto da demanda: quem pediu, o que precisa, combinados">${esc(e.descricao||'')}</textarea><div class="pk-add"><button class="btn small" data-act="pk-notas-salvar" data-id="${e.id}">Salvar anotações</button></div>`
+          : (e.descricao?`<p class="pk-notas">${esc(e.descricao).replace(/\n/g,'<br>')}</p>`:'<p class="note">Sem anotações.</p>')}</div>`
+      : `<div class="pk-det-s">
+        ${an.map(a=>`<div class="pk-an-l">${linhaAnexo(a)}${podeAnexar(e) && !(lig && (e.anexos||[]).includes(a))?`<button class="pk-x" data-act="pk-an-rm" data-id="${e.id}" data-v="${esc(a.doc_id||a.url)}" aria-label="Tirar anexo">×</button>`:''}</div>`).join('')||'<p class="note">Sem anexos.</p>'}
+        ${lig && (e.anexos||[]).length ? '<p class="note">Os anexos do Planner vêm de lá; os que você põe aqui ficam só no portal.</p>' : ''}
+        ${podeAnexar(e)?`<div class="pk-an-novo"><input id="pk-an-url" type="url" placeholder="Link (SharePoint, Drive, SEI…)" aria-label="Link"><input id="pk-an-nome" placeholder="Nome (opcional)" aria-label="Nome do link"><button class="btn small" data-act="pk-an-add" data-id="${e.id}">Anexar link</button></div>
+          ${ger?`<label class="anexar" for="pk-an-arq">ou anexar arquivo (até 10 MB)<input type="file" id="pk-an-arq" data-act="pk-an-arq" data-id="${e.id}" multiple></label>`:''}`:''}</div>`}
     </div>
-    ${e.notas_planner||e.descricao?`<div class="pk-det-s"><span class="pk-lab">Anotações ${fonte}</span><p class="pk-notas">${esc(e.notas_planner||e.descricao).replace(/\n/g,'<br>')}</p></div>`:''}
-    <div class="pk-det-s"><span class="pk-lab">Lista de verificação ${ck.length?`${ck.filter(c=>c.ok).length}/${ck.length}`:''} ${fonte}</span>
-      ${ck.map((c,i)=>`<label class="pk-ck"><input type="checkbox" data-act="pk-ck" data-id="${e.id}" data-v="${i}" ${c.ok?'checked':''} ${podeChecklist(e)?'':'disabled'}><span class="${c.ok?'ok':''}">${esc(c.t)}</span></label>`).join('')||'<p class="note">Sem itens.</p>'}
-      ${podeChecklist(e)?`<div class="pk-add"><input id="pk-ck-novo" placeholder="Adicionar um item"><button class="btn small" data-act="pk-ck-add" data-id="${e.id}">Adicionar</button></div>`:''}</div>
-    <div class="pk-det-s"><span class="pk-lab">Anexos ${fonte}</span>
-      ${an.map(linhaAnexo).join('')||'<p class="note">Sem anexos.</p>'}
-      ${podeCampos?`<div class="pk-add"><input id="pk-an-nome" placeholder="Nome"><input id="pk-an-url" placeholder="Link (SharePoint, Drive, SEI…)"><button class="btn small" data-act="pk-an-add" data-id="${e.id}">Anexar link</button></div>`:''}</div>
-    <div class="pk-det-s"><span class="pk-lab">Comentários e atualizações</span>
-      ${podeRegistrarPauta(e)?`<div class="pk-add"><div class="pz-voz" style="flex:1"><textarea id="pz-t-${e.id}" rows="2" placeholder="Atualização da reunião de ${ddmm(UI.reuniao)}…"></textarea><button type="button" class="mic mic-mini" data-act="mic" data-alvo="pz-t-${e.id}" aria-label="Falar">${MIC_SVG}<span class="sr-only">Falar</span></button></div><button class="btn small primary" data-act="pk-registrar" data-id="${e.id}">Registrar</button></div>`:''}
-      ${regs.map(r=>`<div class="pk-com ${r.tipo==='planner_chat'?'chat':''}"><b>${esc(r.autor)}</b> <span class="note num">${fmt(r.data)}${r.hora?' '+esc(r.hora):''}${r.tipo==='planner_chat'?' · no chat do Planner':r.tipo==='sir'?' · SIR':''}</span><p>${esc(r.texto)}</p></div>`).join('')||'<p class="note">Sem registros no portal.</p>'}
-      ${e.ultimo_a_falar?`<p class="note">No chat do Planner, falou por último: ${esc(e.ultimo_a_falar)}.</p>`:''}
-      ${false && e.planner_id?`<button class="btn small" data-act="cc-abrir" data-id="${e.id}">Colar o chat do Planner</button>`:''}</div>
-    <div class="actions"><span class="note">${lig?`Card do Planner · ${estadoPlanner(e)}`:'Só no portal'}</span>${botaoExcluirCard(e)}<button class="btn" data-act="abrir" data-id="${e.id}">Abrir ficha completa</button><button class="btn primary" data-act="fechar">Fechar</button></div>
-  </div>`, 'pk-modal');
+    <aside class="pk-chat"><div class="pk-chat-h">Chat da tarefa</div>
+      <div class="pk-chat-l" id="pk-chat-l">${regs.map(r=>`<div class="pk-msg ${r.autor_id===EU().id?'minha':''} ${r.tipo==='planner_chat'?'pl':''}"><div class="pk-msg-h"><b>${esc(r.autor||'')}</b> <span>${fmt(r.data)}${r.hora?' '+esc(r.hora):''}${r.tipo==='planner_chat'?' · Planner':r.tipo==='sir'?' · SIR':''}</span></div><p>${esc(r.texto).replace(/\n/g,'<br>')}</p></div>`).join('')||'<div class="pk-chat-v"><b>Iniciar a conversa</b><span>Registre aqui o andamento: o que foi feito, o que falta, quem está com a bola.</span></div>'}</div>
+      ${podeChat?`<div class="pk-chat-in"><div class="pz-voz"><textarea id="pk-chat-t" rows="2" placeholder="Digite uma mensagem" aria-label="Mensagem"></textarea><button type="button" class="mic mic-mini" data-act="mic" data-alvo="pk-chat-t" aria-label="Falar">${MIC_SVG}<span class="sr-only">Falar</span></button></div><button class="btn small primary" data-act="pk-chat-env" data-id="${e.id}">Enviar</button></div>`:''}
+    </aside></div>
+  </div>`, 'pk-modal pk-modal2');
+  const cl = $('#pk-chat-l'); if(cl) cl.scrollTop = cl.scrollHeight;
 }
 
 /* =====================================================================
@@ -7687,14 +7755,14 @@ const podeChecklist = (e)=>!e.planner_id && (podeEditarEntrega(e) || podeGerir(e
 function blocoMiniTarefas(e){
   const l = checklistDe(e), ed = podeChecklist(e), pc = pctChecklist(e), cands = pessoasDe(e.unidade_id).filter(x=>x.papel!=='leitura');
   if(!l.length && !ed) return '';
-  return `<section class="mt-box"><div class="mt-h"><h3>Mini tarefas</h3>${l.length?`<span class="note">${l.filter(c=>c.ok).length} de ${l.length} feitas · <b class="num">${pc}%</b></span>`:''}${e.planner_id?'<span class="pk-fonte">checklist do Planner</span>':''}</div>
+  return `<section class="mt-box"><div class="mt-h"><h3>Lista de verificação</h3>${l.length?`<span class="note">${l.filter(c=>c.ok).length} de ${l.length} feitas · <b class="num">${pc}%</b></span>`:''}${e.planner_id?'<span class="pk-fonte">checklist do Planner</span>':''}</div>
     ${l.length?`<div class="mt-barra" aria-hidden="true"><i style="width:${pc}%"></i></div>`:''}
     <ul class="mt-lista">${l.map((c,i)=>`<li class="${c.ok?'ok':''}"><label><input type="checkbox" data-act="mt-ck" data-id="${e.id}" data-v="${i}" ${c.ok?'checked':''} ${ed?'':'disabled'}><span>${esc(c.t)}</span></label>
       ${c.quem?`<span class="mt-quem" title="${esc(nomeU(c.quem))}">${avatar(DB.usuarios.find(u=>u.id===c.quem),20)}${esc(nomeU(c.quem).split(' ')[0])}</span>`:''}${c.ok&&c.feito_em?`<span class="note num">${esc(String(c.feito_em).slice(8,10)+'/'+String(c.feito_em).slice(5,7))}</span>`:''}
       ${ed?`<button class="mt-x" data-act="mt-tira" data-id="${e.id}" data-v="${i}" aria-label="Tirar ${esc(c.t)}" title="Tirar">×</button>`:''}</li>`).join('')}</ul>
-    ${ed?`<div class="mt-add"><input id="mt-novo" placeholder="${l.length?'Mais uma mini tarefa':'Divida a entrega em passos: ex. Pedir os dados às URS'}" aria-label="Nova mini tarefa"><select id="mt-quem" aria-label="Quem faz"><option value="">Quem faz (opcional)</option>${cands.map(u=>`<option value="${u.id}">${esc(u.nome)}</option>`).join('')}</select><button class="btn small" data-act="mt-add" data-id="${e.id}">Adicionar</button></div>`:''}
-    ${!l.length&&ed?'<p class="note">Com mini tarefas, o andamento é calculado sozinho conforme forem marcadas.</p>':''}
-    ${pc===100 && e.status!=='concluida' && ed ? '<p class="mt-fim">Todas as mini tarefas feitas. Falta mudar o status para <b>Concluído</b>, ou marcar <b>Em validação</b> se alguém precisa conferir.</p>' : ''}</section>`;
+    ${ed?`<div class="mt-add"><input id="mt-novo" placeholder="${l.length?'Mais um item':'Divida a demanda em passos: ex. Pedir os dados às URS'}" aria-label="Novo item da lista"><select id="mt-quem" aria-label="Quem faz"><option value="">Quem faz (opcional)</option>${cands.map(u=>`<option value="${u.id}">${esc(u.nome)}</option>`).join('')}</select><button class="btn small" data-act="mt-add" data-id="${e.id}">Adicionar</button></div>`:''}
+    ${!l.length&&ed?'<p class="note">Com a lista de verificação, o andamento é calculado sozinho conforme os itens forem marcados.</p>':''}
+    ${pc===100 && e.status!=='concluida' && ed ? '<p class="mt-fim">Todos os itens da lista feitos. Falta mudar o status para <b>Concluído</b>, ou marcar <b>Em validação</b> se alguém precisa conferir.</p>' : ''}</section>`;
 }
 function modalEntrega(id){
   const e = E(id), pa = P(e.pasta_id), u = U(e.unidade_id), p = prazo(e), regs = registrosDe(id);
@@ -7720,7 +7788,7 @@ function modalEntrega(id){
     ${blocoMiniTarefas(e)}
     ${ed ? `<form data-form="entrega" data-id="${e.id}" style="display:flex;flex-direction:column;gap:12px"><h3>Atualizar entrega</h3><div class="fields">
       <label class="field" for="m-status">Status<select id="m-status" name="status">${DB.status.map(s=>`<option value="${s.id}" ${e.status===s.id?'selected':''}>${esc(s.nome)}</option>`).join('')}</select></label>
-      ${pctChecklist(e)!==null ? `<div class="field"><span>Andamento</span><b class="num mt-pct">${e.status==='concluida'?100:pctChecklist(e)}%</b><span class="note">calculado pelas mini tarefas</span><input type="hidden" name="percentual" value="${e.status==='concluida'?100:pctChecklist(e)}"></div>`
+      ${pctChecklist(e)!==null ? `<div class="field"><span>Andamento</span><b class="num mt-pct">${e.status==='concluida'?100:pctChecklist(e)}%</b><span class="note">calculado pelas itens da lista</span><input type="hidden" name="percentual" value="${e.status==='concluida'?100:pctChecklist(e)}"></div>`
         : `<label class="field" for="m-pct">Andamento: <output id="m-pct-out" class="num">${e.percentual}%</output><input type="range" id="m-pct" name="percentual" min="0" max="100" step="5" value="${e.percentual}"></label>`}
       <label class="field" for="m-prazo">Prazo${e.planner_id&&!ehSuper()?' <span class="note">(vem do Planner)</span>':''}<input type="date" id="m-prazo" name="prazo" value="${e.prazo||''}" ${e.planner_id&&!ehSuper()?'readonly':''}></label>
       <label class="field full chk" for="m-valida"><input type="checkbox" id="m-valida" name="em_validacao" ${sim(e.em_validacao)?'checked':''}> Em validação <span class="note" style="font-weight:400">(o trabalho está pronto e aguarda conferência)</span></label>
@@ -8106,6 +8174,7 @@ function fimTour(){
   if(TOUR.chave){ v.tours = v.tours || {}; if(!v.tours[TOUR.chave]){ v.tours[TOUR.chave] = agoraStr(); salvar(); } }
   else if(!v.tour){ v.tour = agoraStr(); salvar(); }
 }
+document.addEventListener('keydown', (ev)=>{ const t = ev.target; if(ev.key==='Enter' && t && t.dataset && t.dataset.enter && !ev.shiftKey){ ev.preventDefault(); const b = document.querySelector(`[data-act="${t.dataset.enter}"][data-id="${t.dataset.id}"]`); if(b) b.click(); } });
 document.addEventListener('keydown', (ev)=>{ if(!TOUR.on) return;
   if(ev.key==='Escape'){ ev.preventDefault(); fimTour(); }
   else if(ev.key==='ArrowRight' || ev.key==='Enter'){ ev.preventDefault(); TOUR.i++; mostrarPassoTour(); }
@@ -8125,7 +8194,7 @@ document.addEventListener('click', (ev)=>{
   const pop = $('#notif-pop'); if(pop && !pop.hidden && !ev.target.closest('#notif-pop') && !ev.target.closest('#sino')) pop.hidden = true;
   const el = ev.target.closest('[data-act]'); if(!el) return;
   const a = el.dataset.act, v = el.dataset.v;
-  if(['ac-desde','filtro','filtro-status','filtro-prior','relescopo','relmodo','busca','r-uni','quem','papel','foto-arq','ics-arq','av-pessoa','pz-f','pz-busca','pz-pend','pz-arq','pl-exp-arq','pz-reuniao','reu-card','reu-fdir','reu-fcoord','bk-escopo','bk-pessoa','bk-arq','pk-campo','pk-ck','pk-rot-add','pk-at-add','mt-ck','ag-arq','ag-q','sp-arq'].includes(a)) return;
+  if(['ac-desde','filtro','filtro-status','filtro-prior','relescopo','relmodo','busca','r-uni','quem','papel','foto-arq','ics-arq','av-pessoa','pz-f','pz-busca','pz-pend','pz-arq','pl-exp-arq','pz-reuniao','reu-card','reu-fdir','reu-fcoord','bk-escopo','bk-pessoa','bk-arq','pk-campo','pk-ck','pk-rot-add','pk-at-add','pk-chefia-add','pk-an-arq','mt-ck','ag-arq','ag-q','sp-arq'].includes(a)) return;
   if(a==='fechar-fundo'){ if(ev.target===el) fechar(); return; }
   if(a==='fechar') return fechar();
   if(a==='sino'){ const pop=$('#notif-pop'); pop.hidden=!pop.hidden; if(!pop.hidden) renderNotif(); return; }
@@ -8162,7 +8231,7 @@ document.addEventListener('click', (ev)=>{
   if(a==='pk-prio-sir'){ const e = E(el.dataset.id); if(e && ehSuper()){ e.prioridade_sir = prioSIR(e) ? 'NÃO' : 'SIM'; salvar(); render(); modalTarefaPK(e.id); toast(prioSIR(e) ? 'Marcada como prioridade da semana' : 'Saiu das prioridades da semana'); } return; }
   if(a==='pz-prio-limpar'){ if(!ehSuper()) return; const l = DB.entregas.filter(prioSIR); l.forEach(e=>{ e.prioridade_sir = 'NÃO'; }); salvar(); render(); toast(l.length ? `${l.length} prioridades desmarcadas` : 'Nenhuma prioridade marcada'); return; }
   if(a==='rot-rm'){ const e = E(el.dataset.id); if(!podeRotular(e)) return; e.rotulos_portal = rotPortal(e).filter(x=>x!==el.dataset.v); e.atualizado_em = hojeISO(); salvar(); render(); if(document.querySelector('.pk-modal')) modalTarefaPK(e.id); else modalEntrega(e.id); return; }
-  if(a==='pk-at-rm'){ const e = E(el.dataset.id), uid = el.dataset.u; if(e && podeAtribuir(e) && !doPlanner(e.id, uid) && escopoAtrib().includes((DB.usuarios.find(x=>x.id===uid)||{}).unidade_id)){ definirAtribuicoes(e, atribuidosDe(e.id).filter(x=>x!==uid)); salvar(); render(); modalTarefaPK(e.id); toast(`${nomeU(uid)} saiu da tarefa`); } return; }
+  if(a==='pk-at-rm'){ const e = E(el.dataset.id), uid = el.dataset.u; if(e && podeAtribuir(e) && !doPlanner(e.id, uid) && (escopoAtrib().includes((DB.usuarios.find(x=>x.id===uid)||{}).unidade_id) || (soPortal(e) && chefiasTodas().some(c=>c.id===uid)))){ definirAtribuicoes(e, atribuidosDe(e.id).filter(x=>x!==uid)); salvar(); render(); modalTarefaPK(e.id, true); toast(`${nomeU(uid)} saiu da tarefa`); } return; }
   if(a==='pasta-excluir'){ const p = P(v); if(!p || !podeGerir(p.unidade_id)) return; const nd = docsDe(p.id).length, ne = DB.entregas.filter(e=>e.pasta_id===p.id).length, np = DB.procedimentos.filter(x=>x.pasta_id===p.id).length;
     modal(`<div class="modal-h"><div><div class="eyebrow">${esc(p.grupo)}</div><h2>Excluir a pasta “${esc(p.nome)}”?</h2></div>${xBtn}</div>
       <ul class="prose-ol" style="list-style:disc">${nd?`<li>${nd===1?'Sai o <b>documento</b>':`Saem os <b>${nd} documentos</b>`} da pasta, com os arquivos anexados.</li>`:'<li>A pasta não tem documentos.</li>'}
@@ -8283,11 +8352,11 @@ document.addEventListener('click', (ev)=>{
   if(a==='boletim'){ UI.relEscopo=v; return ir('relatorios'); }
   if(a==='verproc') return modalVerProc(v);
   if(a==='novoproc') return modalProc(v, el.dataset.p);
-  if(a==='excluir-card'){ const e = E(v); if(!e || !ehSuper()) return; if(NUVEM.verComo){ avisoSoLeitura(); return; }
+  if(a==='excluir-card'){ const e = E(v); if(!podeExcluirCard(e)) return; if(NUVEM.verComo){ avisoSoLeitura(); return; }
     if(el.dataset.ok!=='1'){ el.dataset.ok='1'; el.textContent = e.unidade_id===CONFIG.raiz ? 'Confirmar exclusão' : `Excluir também para a ${U(e.unidade_id)?.sigla||'coordenação'}?`; return; }
     if(NUVEM.on){ e.descartada='SIM'; e.descartada_em=agoraStr(); e.descartada_por=EU().id; salvar(); }
     else { DB.entregas = DB.entregas.filter(x=>x.id!==v); DB.atribuicoes = DB.atribuicoes.filter(x=>x.entrega_id!==v); DB.registros = DB.registros.filter(x=>x.entrega_id!==v); salvar(); }
-    fechar(); render(); toast(`"${e.titulo}" excluído. No Planner o card continua.`); return; }
+    fechar(); render(); toast(soPortal(e) ? `"${e.titulo}" excluído.` : `"${e.titulo}" excluído. No Planner o card continua.`); return; }
   if(a==='excluir-proc'){ const p=DB.procedimentos.find(x=>x.id===v); if(!podeExcluirProc(p)) return;
     if(el.dataset.ok!=='1'){ el.dataset.ok='1'; el.textContent='Confirmar exclusão'; return; }
     DB.etapas = DB.etapas.filter(x=>x.procedimento_id!==v); DB.procedimentos = DB.procedimentos.filter(x=>x.id!==v);
@@ -8353,8 +8422,23 @@ document.addEventListener('click', (ev)=>{
   if(a==='pk-mes'){ const m = PZ.mes || hojeISO().slice(0,7); if(v==='0') PZ.mes = hojeISO().slice(0,7); else { const [y,mm] = m.split('-').map(Number), d = new Date(y, mm-1+Number(v), 1); PZ.mes = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`; } render(); return; }
   if(a==='pk-concluir'){ const e = E(el.dataset.id); if(!e) return; if(e.planner_id && !ehSuper()) return toast('Card do Planner: quem conclui é a SIR, ou o próprio Planner.'); if(!(podeGerir(e.unidade_id)||ehSuper()||podeEditarEntrega(e))) return; mudarCampoPK(e, 'status', e.status==='concluida'?'andamento':'concluida'); render(); if($('#layer .pk-det')) modalTarefaPK(e.id); toast(e.status==='concluida'?'Tarefa concluída.':'Tarefa reaberta.'); return; }
   if(a==='pk-registrar'){ const e = E(el.dataset.id); const txt = ($('#pz-t-'+e.id)?.value||'').trim(); if(!txt) return toast('Escreva ou fale a atualização.'); if(!guardaLGPD([txt])) return; if(VOZ.ativo) pararVoz(); aplicarLinhaReuniao(e, txt, '', ''); salvar(); modalTarefaPK(e.id); render(); toast('Registrado.'); return; }
-  if(a==='pk-ck-add'){ const e = E(el.dataset.id), t = ($('#pk-ck-novo')?.value||'').trim(); if(!t || !podeChecklist(e)) return; aplicarChecklist(e, [...checklistDe(e), {t:corta(t,200), ok:false}]); modalTarefaPK(e.id); render(); return; }
-  if(a==='pk-an-add'){ const e = E(el.dataset.id), n = ($('#pk-an-nome')?.value||'').trim(), u = ($('#pk-an-url')?.value||'').trim(); if(!/^https:\/\//.test(u)) return toast('Cole um link que comece com https://'); if(e.planner_id || !podeGerir(e.unidade_id)) return; e.anexos = [...anexosDe(e), {nome:corta(n||u,120), url:u}]; salvar(); modalTarefaPK(e.id); render(); return; }
+  if(a==='pk-ck-add'){ const e = E(el.dataset.id), t = ($('#pk-ck-novo')?.value||'').trim(); if(!t || !podeChecklist(e)) return; aplicarChecklist(e, [...checklistDe(e), {t:corta(t,200), ok:false}]); render(); modalTarefaPK(e.id, true); setTimeout(()=>$('#pk-ck-novo')?.focus(), 30); return; }
+  if(a==='pk-aba'){ PK.aba = v; modalTarefaPK(el.dataset.id, true); return; }
+  if(a==='pk-an-add'){ const e = E(el.dataset.id), n = ($('#pk-an-nome')?.value||'').trim(), u = ($('#pk-an-url')?.value||'').trim(); if(!podeAnexar(e)) return; if(!/^https:\/\/\S+$/.test(u)) return toast('Cole um link que comece com https://'); if(!guardaLGPD([n])) return;
+    if(anexosDe(e).some(x=>x.url===u)) return toast('Esse link já está no card.');
+    const novo = {nome:corta(n||nomeDoLinkSP(u)||u,120), url:u}; if(ligadaPlanner(e)) e.anexos_portal = [...(e.anexos_portal||[]), novo]; else e.anexos = [...(e.anexos||[]), novo];
+    e.atualizado_em = hojeISO(); salvar(); PK.aba='an'; modalTarefaPK(e.id, true); render(); toast('Anexo colocado'); return; }
+  if(a==='pk-an-rm'){ const e = E(el.dataset.id); if(!podeAnexar(e)) return; const k = el.dataset.v, f = (x)=>(x.doc_id||x.url)!==k;
+    if(Array.isArray(e.anexos_portal)) e.anexos_portal = e.anexos_portal.filter(f); if(!ligadaPlanner(e) && Array.isArray(e.anexos)) e.anexos = e.anexos.filter(f);
+    e.atualizado_em = hojeISO(); salvar(); modalTarefaPK(e.id, true); render(); return; }
+  if(a==='pk-notas-salvar'){ const e = E(el.dataset.id); if(!e || ligadaPlanner(e) || !podeGerir(e.unidade_id)) return; const t = ($('#pk-notas')?.value||'').trim(); if(!guardaLGPD([t])) return;
+    e.descricao = corta(t, 4000); e.atualizado_em = hojeISO(); salvar(); render(); modalTarefaPK(e.id, true); toast('Anotações salvas'); return; }
+  if(a==='pk-chat-env'){ const e = E(el.dataset.id); if(!e) return; const t = ($('#pk-chat-t')?.value||'').trim(); if(!t) return toast('Escreva a mensagem.'); if(!guardaLGPD([t])) return;
+    if(VOZ.ativo && VOZ.alvo==='pk-chat-t') pararVoz();
+    if(ehSuper()) aplicarLinhaReuniao(e, t, '', '');
+    else if(podeRegistrarPauta(e) || podeEditarEntrega(e)){ const eu = EU(); DB.registros.push({id:novoId('reg'),entrega_id:e.id,unidade_id:e.unidade_id,data:hojeISO(),hora:new Date().toTimeString().slice(0,5),autor:eu.nome,autor_id:eu.id,tipo:'andamento',texto:corta(t,2000)}); notificar(coordsDe(e.unidade_id).filter(x=>x!==eu.id),'comentario',e,`${eu.nome} escreveu em "${e.titulo}"`); }
+    else return;
+    salvar(); render(); modalTarefaPK(e.id, true); return; }
   if(a==='reu-iniciar') return modalParticipantes();
   if(a==='reu-comecar'){
     const ps = [...document.querySelectorAll('[data-part]')].filter(x=>x.checked).map(x=>{ const u = DB.usuarios.find(y=>y.id===x.dataset.part); return {id:u.id, nome:u.nome, sigla:U(u.unidade_id)?.sigla||''}; });
@@ -8442,8 +8526,19 @@ document.addEventListener('change', (ev)=>{
   if(a==='pk-campo'){ const e = E(ev.target.dataset.id); if(e){ mudarCampoPK(e, ev.target.dataset.k, ev.target.value); render(); modalTarefaPK(e.id); } }
   if(a==='pk-ck' || a==='mt-ck'){ const e = E(ev.target.dataset.id); if(e && podeChecklist(e)){ const i = +ev.target.dataset.v, l = checklistDe(e).slice(); l[i] = {...l[i], ok:ev.target.checked, feito_em:ev.target.checked?hojeISO():''};
       aplicarChecklist(e, l, ev.target.checked ? `✓ ${l[i].t} (${l.filter(c=>c.ok).length}/${l.length})` : ''); render(); if(a==='pk-ck') modalTarefaPK(e.id); else modalEntrega(e.id); } }
+  if(a==='pk-chefia-add'){ const e = E(ev.target.dataset.id), uid = ev.target.value; if(e && uid && soPortal(e) && podeAtribuir(e) && chefiasTodas().some(c=>c.id===uid) && !atribuidosDe(e.id).includes(uid)){
+      definirAtribuicoes(e, [...atribuidosDe(e.id), uid]); notificar([uid], 'atribuicao', e, `${EU().nome} marcou você na demanda "${e.titulo}"`); salvar(); render(); modalTarefaPK(e.id, true); toast(`${nomeU(uid)} foi marcado(a) e recebeu o aviso`); } }
+  if(a==='pk-an-arq'){ const e = E(ev.target.dataset.id), arqs = [...ev.target.files]; if(!e || !arqs.length || !podeGerir(e.unidade_id)) return;
+    if(arqs.some(x=>x.size > LIMITE_ANEXO)) return toast('Algum arquivo passa de 10 MB. Guarde no SharePoint e cole o link.');
+    const eu = EU(), hoje = hojeISO(); let pa = e.pasta_id ? P(e.pasta_id) : DB.pastas.find(x=>x.unidade_id===e.unidade_id && x.nome==='Anexos das demandas');
+    if(!pa){ pa = {id:novoId('pas'),unidade_id:e.unidade_id,grupo:'Demandas',nome:'Anexos das demandas',descricao:'Arquivos anexados às demandas no portal.',responsavel:eu.nome,modelo:'',criado_em:hoje}; DB.pastas.push(pa); }
+    const subir = arqs.map(arq=>{ const d = {id:novoId('doc'),pasta_id:pa.id,nome:arq.name.replace(/\.[^.]+$/,''),tipo:'Documento',url:'',armazenamento:'anexo',arquivo_nome:arq.name,arquivo_tamanho:arq.size,atualizado_em:hoje,atualizado_por:eu.id,entrega_id:e.id};
+      DB.documentos.push(d); const a2 = {nome:arq.name, doc_id:d.id}; if(ligadaPlanner(e)) e.anexos_portal = [...(e.anexos_portal||[]), a2]; else e.anexos = [...(e.anexos||[]), a2]; return [d, arq]; });
+    e.atualizado_em = hoje; salvar(); PK.aba='an'; modalTarefaPK(e.id, true); render(); toast('Enviando o arquivo…');
+    subir.forEach(([d, arq])=>{ if(ARQ_DRIVE.ativo()) ARQ_DRIVE.enviar(d, arq).then(()=>{ salvar(); toast('Arquivo anexado'); }).catch(err=>toast(err.message)); else ANEXOS.salvar(d.id, arq); });
+    return; }
   if(a==='pk-at-add'){ const e = E(ev.target.dataset.id), uid = ev.target.value; if(e && uid && podeAtribuir(e) && pessoasAtrib(e.unidade_id).some(u=>u.id===uid) && !atribuidosDe(e.id).includes(uid)){
-      definirAtribuicoes(e, [...atribuidosDe(e.id), uid]); notificar([uid], 'atribuicao', e, `${EU().nome} colocou você na tarefa "${e.titulo}"`); salvar(); render(); modalTarefaPK(e.id); toast(`${nomeU(uid)} está na tarefa (só no portal)`); } }
+      definirAtribuicoes(e, [...atribuidosDe(e.id), uid]); notificar([uid], 'atribuicao', e, `${EU().nome} colocou você na tarefa "${e.titulo}"`); salvar(); render(); modalTarefaPK(e.id, true); toast(`${nomeU(uid)} está na tarefa (só no portal)`); } }
   if(a==='pk-rot-add'){ const e = E(ev.target.dataset.id); let v = ev.target.value; if(!e || !v || !podeRotular(e)) return;
     if(v==='__novo'){ v = (prompt('Nome do novo rótulo (ex.: Demanda do Gabinete)')||'').trim(); if(!v){ ev.target.value=''; return; } if(!guardaLGPD([v])) return; v = corta(v, 40); }
     if(!rotulosDe(e).includes(v)){ e.rotulos_portal = [...rotPortal(e), v]; e.atualizado_em = hojeISO(); salvar(); render(); }
