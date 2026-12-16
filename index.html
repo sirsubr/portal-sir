@@ -1688,6 +1688,21 @@ button.pk-anexo{background:none;border:0;padding:4px 0;font:12.5px var(--pk-font
 /* botões: um tamanho só no portal inteiro */
 .btn,.btn.small{height:36px;padding:0 14px;font-size:12.5px}
 .btn.lg-link,.btn.link{height:auto}
+/* nada encavalado, mesmo com zoom: os blocos não encolhem e as linhas quebram */
+.pk-esq>*,.pk-chat-l>*{flex-shrink:0}
+.pk-linha-i{align-items:flex-start;flex-wrap:nowrap}
+.pk-linha-i>.pk-ic{margin-top:5px}
+.pk-linha-i>.pk-rots,.pk-linha-i>.pk-pessoas,.pk-linha-i>div{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:8px;row-gap:8px;align-items:center}
+.pk-det2 .pk-pessoa{flex:0 0 auto;max-width:100%;white-space:nowrap}
+.pk-det2 .pk-pessoa small{white-space:nowrap}
+.pk-top{flex-wrap:wrap;row-gap:8px}.pk-top-a{flex-wrap:wrap;justify-content:flex-end;row-gap:6px}
+.pk-det-g2>label{min-width:0}
+.pk-det-g2 input,.pk-det-g2 select{height:38px;font-weight:500;padding:0 12px;border:1px solid var(--line);border-radius:8px}
+.pk-msg-h{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}.pk-msg-h span{flex:1}
+.pk-msg-x{border:0;background:none;color:var(--muted);cursor:pointer;font-size:14px;line-height:1;padding:0 2px;border-radius:4px}
+.pk-msg-x:hover{color:var(--crit);background:color-mix(in srgb,var(--crit) 10%,transparent)}
+.pk-msg-x.conf{color:#fff;background:var(--crit);font-size:11px;padding:2px 6px}
+@media (max-width:1100px){.pk-cols{grid-template-columns:minmax(0,1fr) 300px}}
 </style>
 </head>
 <body>
@@ -6097,6 +6112,8 @@ function edRotulos(e, semBase){
 const chefiasTodas = ()=>pessoasAtivas().filter(u=>['coordenador','diretora','superintendente'].includes(u.papel)).sort((a,b)=>String(U(a.unidade_id)?.sigla).localeCompare(String(U(b.unidade_id)?.sigla))||a.nome.localeCompare(b.nome,'pt'));
 const podeAnexar = (e)=>!!e && (podeGerir(e.unidade_id) || ehSuper()) && !NUVEM.verComo;
 const PK = {aba:'det'};
+/* comentário do portal pode ser apagado (o do Planner não): por quem escreveu, pela chefia do card ou pela superintendência */
+const podeApagarReg = (r, e)=>!NUVEM.verComo && r.tipo!=='planner_chat' && !!r.autor_id && (r.autor_id===EU().id || podeGerir(e.unidade_id) || ehSuper());
 function modalTarefaPK(id, manterAba){
   const e = E(id); if(!e) return;
   lerAoAbrir(e); if(!manterAba) PK.aba = 'det';
@@ -6154,7 +6171,7 @@ function modalTarefaPK(id, manterAba){
           ${ger?`<label class="anexar" for="pk-an-arq">ou anexar arquivo (até 10 MB)<input type="file" id="pk-an-arq" data-act="pk-an-arq" data-id="${e.id}" multiple></label>`:''}`:''}</div>`}
     </div>
     <aside class="pk-chat"><div class="pk-chat-h">Chat da tarefa</div>
-      <div class="pk-chat-l" id="pk-chat-l">${regs.map(r=>`<div class="pk-msg ${r.autor_id===EU().id?'minha':''} ${r.tipo==='planner_chat'?'pl':''}"><div class="pk-msg-h"><b>${esc(r.autor||'')}</b> <span>${fmt(r.data)}${r.hora?' '+esc(r.hora):''}${r.tipo==='planner_chat'?' · Planner':r.tipo==='sir'?' · SIR':''}</span></div><p>${esc(r.texto).replace(/\n/g,'<br>')}</p></div>`).join('')||'<div class="pk-chat-v"><b>Iniciar a conversa</b><span>Registre aqui o andamento: o que foi feito, o que falta, quem está com a bola.</span></div>'}</div>
+      <div class="pk-chat-l" id="pk-chat-l">${regs.map(r=>`<div class="pk-msg ${r.autor_id===EU().id?'minha':''} ${r.tipo==='planner_chat'?'pl':''}"><div class="pk-msg-h"><b>${esc(r.autor||'')}</b> <span>${fmt(r.data)}${r.hora?' '+esc(r.hora):''}${r.tipo==='planner_chat'?' · Planner':r.tipo==='sir'?' · SIR':''}</span>${podeApagarReg(r, e)?`<button class="pk-msg-x" data-act="reg-apagar" data-id="${r.id}" data-e="${e.id}" aria-label="Apagar este comentário" title="Apagar">×</button>`:''}</div><p>${esc(r.texto).replace(/\n/g,'<br>')}</p></div>`).join('')||'<div class="pk-chat-v"><b>Iniciar a conversa</b><span>Registre aqui o andamento: o que foi feito, o que falta, quem está com a bola.</span></div>'}</div>
       ${podeChat?`<div class="pk-chat-in"><div class="pz-voz"><textarea id="pk-chat-t" rows="2" placeholder="Digite uma mensagem" aria-label="Mensagem"></textarea><button type="button" class="mic mic-mini" data-act="mic" data-alvo="pk-chat-t" aria-label="Falar">${MIC_SVG}<span class="sr-only">Falar</span></button></div><button class="btn small primary" data-act="pk-chat-env" data-id="${e.id}">Enviar</button></div>`:''}
     </aside></div>
   </div>`, 'pk-modal pk-modal2');
@@ -8434,6 +8451,9 @@ document.addEventListener('click', (ev)=>{
   if(a==='pk-concluir'){ const e = E(el.dataset.id); if(!e) return; if(e.planner_id && !ehSuper()) return toast('Card do Planner: quem conclui é a SIR, ou o próprio Planner.'); if(!(podeGerir(e.unidade_id)||ehSuper()||podeEditarEntrega(e))) return; mudarCampoPK(e, 'status', e.status==='concluida'?'andamento':'concluida'); render(); if($('#layer .pk-det')) modalTarefaPK(e.id); toast(e.status==='concluida'?'Tarefa concluída.':'Tarefa reaberta.'); return; }
   if(a==='pk-registrar'){ const e = E(el.dataset.id); const txt = ($('#pz-t-'+e.id)?.value||'').trim(); if(!txt) return toast('Escreva ou fale a atualização.'); if(!guardaLGPD([txt])) return; if(VOZ.ativo) pararVoz(); aplicarLinhaReuniao(e, txt, '', ''); salvar(); modalTarefaPK(e.id); render(); toast('Registrado.'); return; }
   if(a==='pk-ck-add'){ const e = E(el.dataset.id), t = ($('#pk-ck-novo')?.value||'').trim(); if(!t || !podeChecklist(e)) return; aplicarChecklist(e, [...checklistDe(e), {t:corta(t,200), ok:false}]); render(); modalTarefaPK(e.id, true); setTimeout(()=>$('#pk-ck-novo')?.focus(), 30); return; }
+  if(a==='reg-apagar'){ const e = E(el.dataset.e), r = DB.registros.find(x=>x.id===el.dataset.id); if(!e || !r || !podeApagarReg(r, e)) return;
+    if(el.dataset.ok!=='1'){ el.dataset.ok='1'; el.textContent='Apagar?'; el.classList.add('conf'); setTimeout(()=>{ if(el.isConnected){ el.dataset.ok=''; el.textContent='×'; el.classList.remove('conf'); } }, 4000); return; }
+    DB.registros = DB.registros.filter(x=>x.id!==r.id); salvar(); render(); modalTarefaPK(e.id, true); toast('Comentário apagado'); return; }
   if(a==='pk-aba'){ PK.aba = v; modalTarefaPK(el.dataset.id, true); return; }
   if(a==='pk-an-add'){ const e = E(el.dataset.id), n = ($('#pk-an-nome')?.value||'').trim(), u = ($('#pk-an-url')?.value||'').trim(); if(!podeAnexar(e)) return; if(!/^https:\/\/\S+$/.test(u)) return toast('Cole um link que comece com https://'); if(!guardaLGPD([n])) return;
     if(anexosDe(e).some(x=>x.url===u)) return toast('Esse link já está no card.');
