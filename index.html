@@ -1621,6 +1621,27 @@ body.sem-sessao #chat-btn, body.sem-sessao .chat-fab, body.sem-sessao .chat{disp
 .sp-pasta small{grid-column:3/5}.sp-pasta .ic-pasta{width:16px;height:12px;border-radius:2px;background:#e9b949}
 .sp-aviso{background:#fff4e0;border-radius:10px;padding:10px 12px;font-size:13px}
 .sp-modal{max-width:680px}
+.sp-rapido{background:var(--soft,#f3f6f7);border-radius:12px;padding:12px 14px;margin:6px 0 12px}
+.sp-link-f{display:grid;grid-template-columns:1fr 1fr;gap:10px}.sp-link-f .full{grid-column:1/-1}
+.sp-lista-det summary{cursor:pointer;padding:8px 0;font-size:14px}
+.tag-portal{display:inline-flex;align-items:center;font-size:10.5px;font-weight:700;letter-spacing:.02em;background:#0e7a4e;color:#fff;border-radius:4px;padding:1px 6px;white-space:nowrap}
+.pk-card.so-portal,.card.so-portal{background:#0e7a4e;border-color:#0a6640;color:#fff}
+.pk-card.so-portal .pk-tit,.pk-card.so-portal .pk-ico,.pk-card.so-portal .pk-data,.card.so-portal .card-title,.card.so-portal .card-meta,.card.so-portal .resp{color:#fff}
+.pk-card.so-portal .pk-tit{font-weight:600}
+.pk-card.so-portal .tag-portal,.card.so-portal .tag-portal{background:#fff;color:#0a6640}
+.pk-card.so-portal .pk-data.atr{background:#fff;color:#c50f1f;border-color:#fff}
+.pk-card.so-portal .pk-circ span{border-color:#fff!important}
+.pk-card.so-portal svg{stroke:#fff}
+.pk-card.so-portal .pk-pe{border-top-color:rgba(255,255,255,.25)}
+.card.so-portal .pill{background:rgba(255,255,255,.94);color:#0a5a38}
+.card.so-portal .pbar{background:rgba(255,255,255,.3)}.card.so-portal .pbar i{background:#fff}
+.atr-gr{margin:4px 0 8px}.atr-gr-h{display:block;font-size:11px;font-weight:700;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:.04em}
+.rot-ed{align-items:center}.rot-ed select{width:auto;min-width:130px;font-size:12px;padding:2px 6px}
+.rot-x{display:inline-flex;align-items:center;gap:2px}
+.rot-ed .chk .pk-rot{pointer-events:none}
+.nd-link{display:grid;grid-template-columns:2fr 1fr;gap:8px;margin-bottom:8px}
+.nd-ia{margin:0 0 6px}.nd-modal{max-width:760px}
+.nd-ans{display:flex;flex-direction:column;gap:4px}
 </style>
 </head>
 <body>
@@ -2373,7 +2394,7 @@ const MANUAIS = {
     secM('Cards do Planner', itens(['Se o subsecretário marcou você num card do Planner, ou a coordenação colocou você num card pelo portal, a atividade aparece em <b>Meu dia › Minhas tarefas</b>, com aviso no sininho.', 'Atualize <b>no portal</b>, não no Planner: a superintendência lê e responde ao subsecretário.', 'Título, prazo e checklist vêm do Planner e só mudam lá.'])),
     secM('Atualizar uma entrega', passos(['Clique na entrega.', 'Escreva o que andou, ou toque em <b>Falar</b> e conte. Dá para marcar alguém com <b>@</b>.', 'Ajuste o <b>status</b> (não iniciado, em andamento, concluído) e o prazo, se combinado.', 'Travou? Descreva em <b>Impedimento</b>. A coordenação e a direção veem em destaque.', 'Terminou? Peça <b>validação</b>: a coordenação confere e conclui.'])),
     secM('Mini tarefas', itens(['Dentro da entrega, crie a lista do que falta fazer (Enter adiciona).', 'Marque cada uma quando terminar. O percentual da entrega anda sozinho.', 'Em card do Planner, as mini tarefas são o checklist de lá.'])),
-    secM('Apoio a outra coordenação', itens(['Se você foi chamado(a) para ajudar em outra coordenação, a entrega aparece em <b>Meu apoio</b>.', 'Você vê e atualiza só essa entrega, não o resto da outra coordenação.'])),
+    secM('Apoio a outra coordenação', itens(['Se você foi chamado(a) para ajudar em outra coordenação, a entrega aparece em <b>Minhas demandas</b>.', 'Você vê e atualiza só essa entrega, não o resto da outra coordenação.'])),
     secM('Pastas, como fazemos e contatos', itens(['<b>Pastas e documentos:</b> coloque os links e arquivos da sua linha de trabalho na pasta certa.', '<b>Como fazemos:</b> descreva, falando, como você faz cada atividade. Ajuda muito quem chega.', '<b>Contatos:</b> registre quem procurar e como a pessoa ajuda; dá para buscar na agenda da SUBR.'])),
     secM('Ao sair ou mudar de função', itens(['Antes de sair, confira se as suas atividades estão no <b>Como fazemos</b> e as entregas, atualizadas.', 'Em <b>Backup e passagem</b>, baixe o seu pacote de passagem para entregar a quem fica.'])),
     MC.dia(), MC.sino(), MC.contatos(), MC.assist(), MC.perfil(), MC.lgpd(), MC.ajuda()]},
@@ -2753,7 +2774,8 @@ function renderSide(r){
       <div class="nav-label">${temFilhos?esc(PLURAL[fs[0]?.tipo]||'Unidades'):'Minha coordenação'}</div>
       ${fs.map(f=>{const n=entregasDe(f.id).filter(atrasada).length; return `
         <a href="#${f.id}" ${atualNoRamo(f.id)?'aria-current="page"':''}><span class="dot" style="background:${corDe(f.id)}"></span>${esc(f.sigla)}${n?`<span class="count num" title="Entregas atrasadas">${n}</span>`:''}</a>`}).join('')}
-      ${meuApoio().length?`<a href="#apoio" ${r.view==='apoio'?'aria-current="page"':''}><span class="dot" style="background:var(--c-4)"></span>Meu apoio a outras coordenações<span class="count num" style="color:var(--muted)">${meuApoio().length}</span></a>`:''}
+      ${EU().papel==='equipe' ? (()=>{ const n = minhasDemandas().filter(e=>e.status!=='concluida').length; return `<a href="#apoio" ${r.view==='apoio'?'aria-current="page"':''}><span class="dot" style="background:var(--c-4)"></span>Minhas demandas${n?`<span class="count num" style="color:var(--muted)">${n}</span>`:''}</a>`; })()
+        : meuApoio().length?`<a href="#apoio" ${r.view==='apoio'?'aria-current="page"':''}><span class="dot" style="background:var(--c-4)"></span>Meu apoio a outras coordenações<span class="count num" style="color:var(--muted)">${meuApoio().length}</span></a>`:''}
       ${ehSuper()?'':'<div class="nav-label">Conhecimento</div>'}
       <a href="#guia" ${r.view==='guia'?'aria-current="page"':''}><span class="dot" style="background:var(--warn)"></span>Guia de chegada</a>
       <a href="#contatos-subr" ${r.view==='agenda'?'aria-current="page"':''}><span class="dot" style="background:#5b5fc7"></span>Contatos da SUBR</a>
@@ -2765,12 +2787,12 @@ function renderSide(r){
     </nav>
     <div class="side-foot">Situação em ${fmt(hojeISO())}</div>
     <div class="side-arrasta" data-act="side-arrasta" role="separator" aria-orientation="vertical" aria-label="Arraste para mudar a largura do menu. Duplo clique encolhe ou abre." title="Arraste para mudar a largura · duplo clique encolhe"></div>`;
-  const CURTO = {'#manual':'Manual', '#meu-dia':'Dia', '#pauta':'Planner', ['#'+raiz.id]:'Geral', '#apoio':'Apoio', '#guia':'Guia', '#relatorios':'Relat.', '#privacidade':'LGPD'};
+  const CURTO = {'#manual':'Manual', '#meu-dia':'Dia', '#pauta':'Planner', ['#'+raiz.id]:'Geral', '#apoio':(EU().papel==='equipe'?'Demandas':'Apoio'), '#guia':'Guia', '#relatorios':'Relat.', '#privacidade':'LGPD'};
   $('#side').querySelectorAll('.nav a').forEach(a=>{ const h = a.getAttribute('href'), txt = [...a.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent).join('').trim();
     a.dataset.curto = CURTO[h] || txt.slice(0,6); a.title = txt; });
   const trilha = (r.view==='unidade' ? caminho(r.id) : [rv]).filter(u=>podeVer(u.id));
   $('#crumb').innerHTML = trilha.map((u,i)=>i===trilha.length-1&&r.view==='unidade'?`<b>${esc(u.sigla)}</b>`:`<a href="#${u.id}">${esc(u.sigla)}</a>`).join(' › ')
-    + (r.view==='relatorios'?' › <b>Relatórios</b>':'') + (r.view==='backup'?' › <b>Backup e passagem</b>':'') + (r.view==='guia'?' › <b>Guia de chegada</b>':'') + (r.view==='agenda'?' › <b>Contatos da SUBR</b>':'') + (r.view==='privacidade'?' › <b>Privacidade</b>':'') + (r.view==='manual'?' › <b>Manual</b>':'') + (r.view==='apoio'?' › <b>Meu apoio</b>':'') + (r.view==='meu-dia'?' › <b>Meu dia</b>':'') + (r.view==='pauta'?` › <b>Planner da ${esc(siglaReuniao())}</b>`:'');
+    + (r.view==='relatorios'?' › <b>Relatórios</b>':'') + (r.view==='backup'?' › <b>Backup e passagem</b>':'') + (r.view==='guia'?' › <b>Guia de chegada</b>':'') + (r.view==='agenda'?' › <b>Contatos da SUBR</b>':'') + (r.view==='privacidade'?' › <b>Privacidade</b>':'') + (r.view==='manual'?' › <b>Manual</b>':'') + (r.view==='apoio'?` › <b>${EU().papel==='equipe'?'Minhas demandas':'Meu apoio'}</b>`:'') + (r.view==='meu-dia'?' › <b>Meu dia</b>':'') + (r.view==='pauta'?` › <b>Planner da ${esc(siglaReuniao())}</b>`:'');
   renderTopo();
 }
 
@@ -2788,14 +2810,14 @@ const exportBtns = (id)=>`<span class="toolbar export"><button class="btn" data-
 function linhaEntrega(e, mostrarUnidade){
   const p = prazo(e), pa = P(e.pasta_id), u = U(e.unidade_id);
   return `<button class="row" data-act="abrir" data-id="${e.id}" style="--cc:${corDe(e.unidade_id)}"><span class="bar6"></span>
-    <span><span class="t">${sim(e.prioridade_diretoria)?'<span class="star" title="Prioridade da diretoria">★</span> ':''}${esc(e.titulo)}${pillOrigem(e)}</span>
+    <span><span class="t">${sim(e.prioridade_diretoria)?'<span class="star" title="Prioridade da diretoria">★</span> ':''}${esc(e.titulo)}${pillOrigem(e)}${soPortal(e)?' '+TAG_PORTAL:''}</span>
     <span class="s" style="display:block">${mostrarUnidade?esc(u.sigla)+' · ':''}${esc(pa?pa.nome:'')} · ${esc(e.responsavel)}${e.impedimento?` · <span style="color:var(--crit)">${esc(e.impedimento)}</span>`:''}</span></span>
     <span class="pill ${p.cls}">${p.txt}</span></button>`;
 }
 function cardEntrega(e){
   const p = prazo(e), pa = P(e.pasta_id);
-  return `<button class="card p-${e.prioridade}" data-act="abrir" data-id="${e.id}" style="--cc:${corDe(e.unidade_id)}">
-    <span class="card-top"><span class="pill muted pasta-pill">${esc(pa?pa.nome:'Sem pasta')}</span><span class="card-flags">${pillOrigem(e)} ${sim(e.prioridade_diretoria)?'<span class="star" title="Prioridade da diretoria">★</span>':''}</span></span>
+  return `<button class="card p-${e.prioridade} ${soPortal(e)?'so-portal':''}" data-act="abrir" data-id="${e.id}" style="--cc:${corDe(e.unidade_id)}">
+    <span class="card-top"><span class="pill muted pasta-pill">${esc(pa?pa.nome:'Sem pasta')}</span><span class="card-flags">${soPortal(e)?TAG_PORTAL:''}${pillOrigem(e)} ${sim(e.prioridade_diretoria)?'<span class="star" title="Prioridade da diretoria">★</span>':''}</span></span>
     <span class="card-title">${esc(e.titulo)}</span>
     <span class="pbar" aria-label="${e.percentual}% concluído"><i style="width:${e.percentual}%"></i></span>
     <span class="card-meta"><span class="resp">${avatares(atribuidosDe(e.id))}${esc(e.responsavel)} · <span class="num">${e.percentual}%</span></span><span class="pill ${p.cls}">${p.txt}</span></span>
@@ -3007,7 +3029,7 @@ function viewFolha(id){
   return `<div style="--cc:${corDe(id)};display:flex;flex-direction:column;gap:20px">
     <div class="head"><div><div class="eyebrow"><span class="dot" style="background:${corDe(id)}"></span>${u.tipo==='coordenacao'?'Coordenação':esc(u.tipo)}</div>
       <h1>${esc(u.sigla)}</h1>${u.nome||u.responsavel?`<p>${esc(u.nome)}${u.nome&&u.responsavel?' · ':''}${u.responsavel?'Responsável: '+esc(u.responsavel):''}</p>`:''}</div>
-      <span class="toolbar acoes-topo">${ehAdmin()||NUVEM.verComo?'':`<button class="btn ghost" data-act="tour-tela" data-v="coord" title="Um passeio só por esta tela">Passeio desta tela</button>`}${podeGerir(id)?`<button class="btn primary" data-act="nova" data-v="${id}">Nova entrega</button>`:''}${ehDiretora()?`<button class="btn" data-act="planner" data-v="${id}">Nova demanda</button>`:''}<button class="btn" data-act="boletim" data-v="${id}">Boletim</button>${exportBtns(id)}</span></div>
+      <span class="toolbar acoes-topo">${ehAdmin()||NUVEM.verComo?'':`<button class="btn ghost" data-act="tour-tela" data-v="coord" title="Um passeio só por esta tela">Passeio desta tela</button>`}${podeGerir(id)?`<button class="btn primary" data-act="nova" data-v="${id}">Nova demanda</button>`:''}<button class="btn" data-act="boletim" data-v="${id}">Boletim</button>${exportBtns(id)}</span></div>
     <div class="tabs" role="tablist">${tabs.map(([k,n])=>`<button role="tab" data-act="tab" data-v="${k}" aria-selected="${UI.tab===k && !UI.pasta}">${n}</button>`).join('')}</div>
     ${corpo}</div>`;
 }
@@ -3075,7 +3097,7 @@ function viewPasta(p){
       <div>${docs.length?docs.map(docRow).join(''):'<p class="note">Nenhum documento cadastrado.</p>'}</div>${podeConhecimento(p.unidade_id)?formDoc(p.id):''}</section>
     <section class="panel"><div class="panel-h"><h2>Painéis e sistemas</h2></div><div>${pain.length?pain.map(docRow).join(''):'<p class="note">Nenhum painel cadastrado.</p>'}</div></section>
   </div>
-  <section class="panel"><div class="panel-h"><h2>Entregas desta pasta</h2>${podeGerir(p.unidade_id)?`<button class="btn small" data-act="nova" data-v="${p.unidade_id}" data-p="${p.id}">Nova entrega</button>`:''}</div>
+  <section class="panel"><div class="panel-h"><h2>Entregas desta pasta</h2>${podeGerir(p.unidade_id)?`<button class="btn small" data-act="nova" data-v="${p.unidade_id}" data-p="${p.id}">Nova demanda</button>`:''}</div>
     <div class="rows">${l.length?l.sort(ordenarAtencao).map(e=>linhaEntrega(e,false)).join(''):'<p class="note">Nenhuma entrega cadastrada.</p>'}</div></section>
   <div class="grid2">
     <section class="panel"><div class="panel-h"><h2>Como fazemos</h2>${podeConhecimento(p.unidade_id)?`<button class="btn small" data-act="novoproc" data-v="${p.unidade_id}" data-p="${p.id}">Explicar atividade</button>`:''}</div>
@@ -3539,6 +3561,14 @@ function modalImportarSP(uid){
   const passo = (n, t, x)=>`<li class="sp-passo"><span class="sp-n num">${n}</span><div><b>${t}</b><p>${x}</p></div></li>`;
   modal(`<div class="modal-h"><div><div class="eyebrow">${esc(U(uid).sigla)} · Pastas e documentos</div><h2>Trazer uma pasta do SharePoint</h2>
       <p class="note">Os arquivos continuam no SharePoint. O portal guarda só o nome e o link de cada um, organizados nas mesmas pastas.</p></div>${xBtn}</div>
+    <div class="sp-rapido"><div class="org-rotulo">Jeito rápido · só o link</div>
+      <p class="note">No SharePoint, abra a pasta (ou o arquivo) e clique em <b>Copiar link</b>, na barra de cima. Cole aqui: vira um item que abre direto no SharePoint, igual aos anexos que vêm do Planner.</p>
+      <form data-form="sp-link" class="sp-link-f">
+        <label class="field full" for="spl-url">Link copiado do SharePoint<input type="url" id="spl-url" name="url" required placeholder="https://….sharepoint.com/:f:/s/…" data-act="spl-url"></label>
+        <label class="field" for="spl-nome">Nome no portal<input type="text" id="spl-nome" name="nome" required maxlength="140" placeholder="Ex.: Planos de investimento"></label>
+        <label class="field" for="spl-pasta">Guardar em<select id="spl-pasta" name="pasta"><option value="__nova">Nova pasta com esse nome</option>${pastasDe(uid).map(p=>`<option value="${p.id}">${esc(p.nome)}</option>`).join('')}</select></label>
+        <div class="actions full"><button class="btn primary">Colocar o link</button></div></form></div>
+    <details class="sp-lista-det"><summary><b>Quer cada arquivo separado, com as subpastas?</b> Siga o passo a passo</summary>
     <ol class="sp-passos">
       ${passo(1, 'Abra a pasta no SharePoint', 'No navegador, entre na pasta que você quer trazer (ex.: Documentos › Planos de investimento). Copie o endereço da barra do navegador e cole no campo do passo 4.')}
       ${passo(2, 'Exporte para o Excel', 'Sem nenhum arquivo marcado, procure na barra de cima <b>Exportar</b> → <b>Exportar para Excel</b>. Se não aparecer, clique nos <b>…</b> no fim da barra (a tela pode estar cortando os botões). Vai baixar um arquivo <b>query.iqy</b>: abra no <b>Excel do computador</b> e clique em <b>Habilitar</b>. Aparece a lista com os arquivos. Salve como <b>Pasta de Trabalho do Excel (.xlsx)</b>.')}
@@ -3546,7 +3576,7 @@ function modalImportarSP(uid){
       ${passo(4, 'Escolha a planilha aqui', `<label class="field" for="sp-url">Endereço da pasta no SharePoint (opcional)<input type="url" id="sp-url" placeholder="https://….sharepoint.com/sites/…"></label>
         <label class="btn primary sp-btn" for="sp-arq">Escolher planilha(s)<input type="file" id="sp-arq" data-act="sp-arq" accept=".xlsx,.xls,.csv" multiple hidden></label>`)}
     </ol>
-    <div id="sp-prev"></div>`, 'sp-modal');
+    <div id="sp-prev"></div></details>`, 'sp-modal');
 }
 async function lerPlanilhasSP(files){
   const urlPasta = ($('#sp-url')?.value||'').trim(); let origem = '', pastaUrl = '';
@@ -3600,6 +3630,27 @@ function previaSP(){
     ${SP.semLink?`<p class="note">${SP.semLink} arquivo(s) ficaram de fora por não ter link. Cole o endereço da pasta no passo 4 e escolha a planilha de novo para trazê-los.</p>`:''}
     <p class="note">Pasta com o mesmo nome que já existe na ${esc(U(SP.uid).sigla)} recebe só os arquivos novos (o que já tem o mesmo link não repete).</p>
     <div class="actions"><button type="button" class="btn" data-act="fechar">Cancelar</button><button class="btn primary">Trazer para o portal</button></div></form>`;
+}
+/* nome sugerido a partir do link: /:f:/ é pasta, /:x:/ planilha, /:w:/ Word, /:b:/ PDF… */
+function nomeDoLinkSP(url){
+  try{ const u = new URL(url), id = u.searchParams.get('id'); if(id) return decodeURIComponent(id).split('/').filter(Boolean).pop();
+    const p = decodeURIComponent(u.pathname).split('/').filter(Boolean); if(/^:[a-z]:$/i.test(p[0]||'')) return ''; const ult = p.pop()||''; return /\.aspx$/i.test(ult) ? '' : ult.replace(/\.[^.]+$/,''); }catch(e){ return ''; }
+}
+function tipoDoLinkSP(url){ const m = String(url).match(/sharepoint\.com\/:([a-z]):\//i), k = m ? m[1].toLowerCase() : ''; return k==='f' ? 'Pasta' : k==='x' ? 'Planilha' : /\.(xlsx?|csv)(\?|$)/i.test(url) ? 'Planilha' : /\.pbix(\?|$)/i.test(url) ? 'Painel' : k||/\.(docx?|pdf|pptx?)(\?|$)/i.test(url) ? 'Documento' : 'Pasta'; }
+function salvarLinkSP(f, fd){
+  if(!podeConhecimento(SP.uid)) return;
+  const url = (fd.url||'').trim(), nome = (fd.nome||'').trim();
+  if(!/^https:\/\/[^\s]+$/i.test(url)) return toast('Cole o link inteiro, começando com https://');
+  if(!nome) return toast('Dê um nome para o item.');
+  if(!guardaLGPD([nome])) return;
+  const hoje = hojeISO(), eu = EU(); let p;
+  if(fd.pasta==='__nova'){ p = DB.pastas.find(x=>x.unidade_id===SP.uid && normTxt(x.nome)===normTxt(nome));
+    if(!p){ p = {id:novoId('pas'), unidade_id:SP.uid, grupo:'SharePoint', nome, descricao:'Link do SharePoint', responsavel:eu.nome, modelo:'', criado_em:hoje}; DB.pastas.push(p); } }
+  else p = DB.pastas.find(x=>x.id===fd.pasta);
+  if(!p) return;
+  if(DB.documentos.some(d=>d.pasta_id===p.id && d.url===url)) return toast('Esse link já está nessa pasta.');
+  DB.documentos.push({id:novoId('doc'), pasta_id:p.id, nome, tipo:tipoDoLinkSP(url), url, armazenamento:'link', arquivo_nome:'', arquivo_tamanho:'', atualizado_em:hoje, atualizado_por:eu.id});
+  salvar(); fechar(); UI.pasta = p.id; render(); toast('Link colocado no portal');
 }
 function salvarImportarSP(f){
   if(!podeConhecimento(SP.uid)) return;
@@ -5777,7 +5828,13 @@ function corRotulo(nome){
 const chipRotulo = (n)=>{ const [bg,fg] = corRotulo(n); return `<span class="pk-rot" style="--rb:${bg};--rf:${fg}" title="${esc(n)}">${esc(n)}</span>`; };
 /* Rótulos de um card: os que vieram do Planner; para cards importados da planilha, refeitos a partir de
    "Encaminhamento" e "Nível central" (é de onde a planilha os tirava) */
-function rotulosDe(e){
+/* Rótulos do portal: valem para qualquer card (do Planner ou não) e não vão para o Planner */
+const ROTULOS_PORTAL = ['Demanda externa','Demanda interna','Urgente','Aguardando retorno','Prioridade da semana'];
+const rotPortal = (e)=>Array.isArray(e.rotulos_portal) ? e.rotulos_portal : [];
+const rotulosSugeridos = ()=>[...ROTULOS_PORTAL, ...[...new Set(DB.entregas.flatMap(rotPortal))].filter(r=>!ROTULOS_PORTAL.includes(r)).sort((a,b)=>a.localeCompare(b,'pt'))];
+const podeRotular = (e)=>!!e && (podeGerir(e.unidade_id) || ehSuper()) && !NUVEM.verComo;
+function rotulosDe(e){ return [...new Set([...rotulosBase(e), ...rotPortal(e)])]; }
+function rotulosBase(e){
   if(Array.isArray(e.planner_cats) && e.planner_cats.length) return e.planner_cats.map(c=>((DB.rotulos||[]).find(r=>r.cat===c)||{}).nome || `Rótulo ${String(c).replace(/\D/g,'')}`);
   if(Array.isArray(e.rotulos)) return e.rotulos;
   const l = [];
@@ -5793,6 +5850,11 @@ function bucketDe(e){
 const ordemBucket = (b)=>{ const i = BUCKETS_ORDEM.findIndex(x=>normTxt(x).replace(/\s+/g,'')===normTxt(b).replace(/\s+/g,'')); return i<0 ? 50 : i; };
 const checklistDe = (e)=>Array.isArray(e.checklist) ? e.checklist : [];
 const anexosDe = (e)=>Array.isArray(e.anexos) ? e.anexos : [];
+/* Card criado no portal (não está no Planner): fundo verde, para a SIR ver de cara */
+const soPortal = (e)=>!!e && !ligadaPlanner(e) && !!e.origem && e.origem!=='planilha';
+const TAG_PORTAL = '<span class="tag-portal">Só no portal</span>';
+const linhaAnexo = (a)=>a.doc_id ? `<button type="button" class="pk-anexo" data-act="baixar-anexo" data-v="${esc(a.doc_id)}">${ICO.clip} ${esc(a.nome||'arquivo')}<small>arquivo</small></button>`
+  : /^https:\/\//.test(a.url||'') ? `<a class="pk-anexo" href="${esc(a.url)}" target="_blank" rel="noopener">${ICO.clip} ${esc(a.nome||a.url)}<small>${esc(/sharepoint|onedrive/i.test(a.url)?'SharePoint':'link')}</small></a>` : `<span class="pk-anexo">${ICO.clip} ${esc(a.nome||'')}</span>`;
 /* Quem aparece no card: os atribuídos; sem atribuição, a chefia da área (mais clara) */
 function pessoasCard(e){
   const at = atribuidosDe(e.id).map(i=>DB.usuarios.find(u=>u.id===i)).filter(Boolean);
@@ -5819,9 +5881,9 @@ function cardPK(e){
   const urg = e.prioridade==='urgente' ? '<span class="pk-pri urg" title="Urgente">!</span>' : e.prioridade==='alta' ? '<span class="pk-pri imp" title="Importante">!</span>' : e.prioridade==='baixa' ? '<span class="pk-pri baixa" title="Baixa">↓</span>' : '';
   const feito = e.status==='concluida';
   const nl = naoLido(e);
-  return `<article id="pz-${e.id}" class="pk-card ${feito?'feito':''} ${nl?'nao-lido':''} ${REU.ativo&&REU.atual===e.id?'discutindo':''}" draggable="true" data-pk="${e.id}">
+  return `<article id="pz-${e.id}" class="pk-card ${soPortal(e)?'so-portal':''} ${feito?'feito':''} ${nl?'nao-lido':''} ${REU.ativo&&REU.atual===e.id?'discutindo':''}" draggable="true" data-pk="${e.id}">
     ${cor?`<span class="pk-cor" style="background:${COR_PAUTA[cor].css}" title="${COR_PAUTA[cor].nome}: ${COR_PAUTA[cor].txt}"></span>`:''}
-    ${rot.length?`<div class="pk-rots">${rot.map(chipRotulo).join('')}</div>`:''}
+    ${soPortal(e)||rot.length?`<div class="pk-rots">${soPortal(e)?TAG_PORTAL:''}${rot.map(chipRotulo).join('')}</div>`:''}
     <div class="pk-tl"><button class="pk-circ" data-act="pk-concluir" data-id="${e.id}" aria-label="${feito?'Reabrir':'Marcar como concluída'}" title="${feito?'Concluída':'Marcar como concluída'}">${feito?ICO.feito:'<span></span>'}</button>
       <button class="pk-tit" data-act="pk-abrir" data-id="${e.id}">${esc(e.titulo)}</button></div>
     <div class="pk-ico">${nl?`<span class="nv-mini" title="${esc(mudancasVer(e).join(' · '))}">${etiquetaNovidade(e)}<button class="nv-x" data-act="nv-lido" data-id="${e.id}" title="Marcar como lido" aria-label="Marcar como lido">✓</button></span>`:''}${urg}${!feito && e.status!=='iniciar'?`<span title="${esc(statusNome(e.status))}">${ICO.meio}</span>`:''}${ck.length?`<span class="${ck.every(c=>c.ok)?'ok':''}" title="Checklist">${ICO.check} ${ck.filter(c=>c.ok).length}/${ck.length}</span>`:''}${nReg?`<span title="Comentários e registros">${ICO.coment}</span>`:''}${an.length?`<span title="Anexos">${ICO.clip} ${an.length}</span>`:''}
@@ -5900,7 +5962,8 @@ function vistaQuadro(l){
     const filtro = ['fBucket','fRot','fPrior','fProg','fCor','fPrazo','fPessoa','fNov','busca'].some(k=>PZ[k]);
     const aberta = (k)=>PZ.abertas[k]!==undefined ? PZ.abertas[k] : filtro;
     const resumo = (lista)=>{ const ab = lista.filter(e=>e.status!=='concluida'), c = contaCores(ab), nl = ab.filter(naoLido).length, at = ab.filter(atrasada).length;
-      return `${nl?`<span class="nv-tag">${nl} não lido${nl>1?'s':''}</span>`:''}${Object.keys(COR_PAUTA).map(k=>c[k]?`<span title="${COR_PAUTA[k].nome}">${bolinha(k)} ${c[k]}</span>`:'').join('')}${at?`<span class="pk-atr">${at} atrasada${at>1?'s':''}</span>`:''}`; };
+      const sp = ab.filter(soPortal).length;
+      return `${sp?`<span class="tag-portal">${sp} só no portal</span>`:''}${nl?`<span class="nv-tag">${nl} não lido${nl>1?'s':''}</span>`:''}${Object.keys(COR_PAUTA).map(k=>c[k]?`<span title="${COR_PAUTA[k].nome}">${bolinha(k)} ${c[k]}</span>`:'').join('')}${at?`<span class="pk-atr">${at} atrasada${at>1?'s':''}</span>`:''}`; };
     const raia = (g, nivel, semCab)=>{ const ab = g.l.filter(e=>e.status!=='concluida').sort((a,b)=>pontuacao(b)-pontuacao(a)), fe = g.l.filter(e=>e.status==='concluida'), abre = PZ.verFeitas?.[g.k], ok = aberta('b:'+g.k);
       if(semCab) return `<section class="pk-col pk-raia n${nivel} pk-unica" data-grupo="${esc(g.k)}">${fe.length?`<header class="pk-raia-h"><button class="pk-feitas" data-act="pk-feitas" data-v="${esc(g.k)}">${abre?'▾':'▸'} Concluídas <span>${fe.length}</span></button></header>`:''}<div class="pk-raia-l">${ab.map(cardPK).join('')||'<div class="pk-vazio">Nenhuma tarefa</div>'}${abre?fe.map(cardPK).join(''):''}</div></section>`;
       return `<section class="pk-col pk-raia n${nivel} ${ok?'':'fechada'}" data-grupo="${esc(g.k)}">
@@ -5974,6 +6037,14 @@ function vistaGraficos(l){
   </div>`;
 }
 
+/* Rótulos editáveis: os do Planner ficam fixos; os do portal têm × e dá para criar um novo */
+function edRotulos(e, semBase){
+  const base = rotulosBase(e), meus = rotPortal(e), pode = podeRotular(e);
+  const ops = rotulosSugeridos().filter(r=>!rotulosDe(e).includes(r));
+  return `<div class="pk-rots rot-ed">${(semBase?[]:base).map(r=>`<span title="${ligadaPlanner(e)?'Vem do Planner':''}">${chipRotulo(r)}</span>`).join('')}${meus.filter(r=>!base.includes(r)).map(r=>`<span class="rot-x">${chipRotulo(r)}${pode?`<button class="pk-x" data-act="rot-rm" data-id="${e.id}" data-v="${esc(r)}" aria-label="Tirar o rótulo ${esc(r)}">×</button>`:''}</span>`).join('')}
+    ${!(semBase?meus:rotulosDe(e)).length?'<span class="note">Sem rótulos</span>':''}
+    ${pode?`<select data-act="pk-rot-add" data-id="${e.id}" aria-label="Adicionar rótulo"><option value="">+ rótulo</option>${ops.map(r=>`<option>${esc(r)}</option>`).join('')}<option value="__novo">Criar outro rótulo…</option></select>`:''}</div>`;
+}
 /* ---------- Detalhe da tarefa, como no Planner ---------- */
 function modalTarefaPK(id){
   const e = E(id); if(!e) return;
@@ -5988,10 +6059,10 @@ function modalTarefaPK(id){
     <div class="pk-det-t"><button class="pk-circ grande" data-act="pk-concluir" data-id="${e.id}" aria-label="Concluir">${e.status==='concluida'?ICO.feito:'<span></span>'}</button><h2>${esc(e.titulo)}</h2></div>
     ${sup ? `<div class="pk-det-l"><span class="pk-lab">Prioridade da semana</span><div><button class="btn small ${prioSIR(e)?'primary':''}" data-act="pk-prio-sir" data-id="${e.id}" aria-pressed="${prioSIR(e)?'true':'false'}">${prioSIR(e)?'★ Prioridade da semana':'☆ Marcar como prioridade da semana'}</button></div></div>` : prioSIR(e) ? `<div class="pk-det-l"><span class="pk-lab">Prioridade da semana</span><div>${estrelaSIR(e)}</div></div>` : ''}
     <div class="pk-det-l"><span class="pk-lab">${chefia?'Chefia da área':'Atribuído a'}</span><div class="pk-pessoas">${ps.map(u=>{ const so = !chefia && lig && !doPlanner(e.id, u.id);
-      return `<span class="pk-pessoa">${avatar(u,28)}${esc(u.nome)}${so?'<small class="pk-so">só no portal</small>':''}${so && ger?`<button class="pk-x" data-act="pk-at-rm" data-id="${e.id}" data-u="${u.id}" aria-label="Tirar ${esc(u.nome)} da tarefa">×</button>`:''}</span>`; }).join('')||'<span class="note">Ninguém</span>'}
-      ${ger ? (()=>{ const ja = atribuidosDe(e.id), op = pessoasDe(e.unidade_id).filter(u=>!ja.includes(u.id) && u.papel!=='leitura'); return op.length ? `<select class="pk-at-add" data-act="pk-at-add" data-id="${e.id}" aria-label="Atribuir pessoa da equipe"><option value="">+ pessoa da equipe</option>${op.map(u=>`<option value="${u.id}">${esc(u.nome)}</option>`).join('')}</select>` : ''; })() : ''}</div></div>
+      return `<span class="pk-pessoa">${avatar(u,28)}${esc(u.nome)}${so?'<small class="pk-so">só no portal</small>':''}${!chefia && !doPlanner(e.id, u.id) && podeAtribuir(e) && escopoAtrib().includes(u.unidade_id)?`<button class="pk-x" data-act="pk-at-rm" data-id="${e.id}" data-u="${u.id}" aria-label="Tirar ${esc(u.nome)} da tarefa">×</button>`:''}</span>`; }).join('')||'<span class="note">Ninguém</span>'}
+      ${podeAtribuir(e) ? (()=>{ const ja = atribuidosDe(e.id), op = pessoasAtrib(e.unidade_id).filter(u=>!ja.includes(u.id)); return op.length ? `<select class="pk-at-add" data-act="pk-at-add" data-id="${e.id}" aria-label="Atribuir à equipe"><option value="">+ atribuir à equipe</option>${op.map(u=>`<option value="${u.id}">${esc(u.nome)}${u.unidade_id!==e.unidade_id?' · '+esc(U(u.unidade_id)?.sigla||''):''}</option>`).join('')}</select>` : ''; })() : ''}</div></div>
     ${ger && lig ? '<p class="note pk-at-nota">Quem você coloca aqui recebe a tarefa só no portal, para ajudar na atualização. O Planner não muda.</p>' : ''}
-    <div class="pk-det-l"><span class="pk-lab">Rótulos ${fonte}</span><div class="pk-rots">${rotulosDe(e).map(chipRotulo).join('')||'<span class="note">Sem rótulos</span>'}${podeCampos?`<select data-act="pk-rot-add" data-id="${e.id}" aria-label="Adicionar rótulo"><option value="">+ rótulo</option>${(DB.rotulos||[]).filter(r=>!rotulosDe(e).includes(r.nome)).map(r=>`<option>${esc(r.nome)}</option>`).join('')}</select>`:''}</div></div>
+    <div class="pk-det-l"><span class="pk-lab">Rótulos</span>${edRotulos(e)}</div>
     <div class="pk-det-g">
       <label>Bucket<input value="${esc(bucketDe(e))}" disabled></label>
       <label>Progresso<select data-act="pk-campo" data-k="status" data-id="${e.id}" ${podeStatus?'':'disabled'}>${DB.status.map(s=>`<option value="${s.id}" ${e.status===s.id?'selected':''}>${esc(s.nome)}</option>`).join('')}</select></label>
@@ -6004,7 +6075,7 @@ function modalTarefaPK(id){
       ${ck.map((c,i)=>`<label class="pk-ck"><input type="checkbox" data-act="pk-ck" data-id="${e.id}" data-v="${i}" ${c.ok?'checked':''} ${podeChecklist(e)?'':'disabled'}><span class="${c.ok?'ok':''}">${esc(c.t)}</span></label>`).join('')||'<p class="note">Sem itens.</p>'}
       ${podeChecklist(e)?`<div class="pk-add"><input id="pk-ck-novo" placeholder="Adicionar um item"><button class="btn small" data-act="pk-ck-add" data-id="${e.id}">Adicionar</button></div>`:''}</div>
     <div class="pk-det-s"><span class="pk-lab">Anexos ${fonte}</span>
-      ${an.map(a=>`<a class="pk-anexo" href="${esc(a.url)}" target="_blank" rel="noopener">${ICO.clip} ${esc(a.nome||a.url)}<small>${esc(/sharepoint|onedrive/i.test(a.url)?'SharePoint':'link')}</small></a>`).join('')||'<p class="note">Sem anexos.</p>'}
+      ${an.map(linhaAnexo).join('')||'<p class="note">Sem anexos.</p>'}
       ${podeCampos?`<div class="pk-add"><input id="pk-an-nome" placeholder="Nome"><input id="pk-an-url" placeholder="Link (SharePoint, Drive, SEI…)"><button class="btn small" data-act="pk-an-add" data-id="${e.id}">Anexar link</button></div>`:''}</div>
     <div class="pk-det-s"><span class="pk-lab">Comentários e atualizações</span>
       ${podeRegistrarPauta(e)?`<div class="pk-add"><div class="pz-voz" style="flex:1"><textarea id="pz-t-${e.id}" rows="2" placeholder="Atualização da reunião de ${ddmm(UI.reuniao)}…"></textarea><button type="button" class="mic mic-mini" data-act="mic" data-alvo="pz-t-${e.id}" aria-label="Falar">${MIC_SVG}<span class="sr-only">Falar</span></button></div><button class="btn small primary" data-act="pk-registrar" data-id="${e.id}">Registrar</button></div>`:''}
@@ -7329,6 +7400,24 @@ const podeComentar = ()=>EU().papel!=='leitura';
 /* comenta quem está na tarefa e a chefia: evita comentário de outra tarefa no card errado */
 const podeComentarEm = (e)=>!!e && podeComentar() && (ehSuper() || podeGerir(e.unidade_id) || (ehDiretora() && diretoriaDe(e.unidade_id)===minhaDiretoria()) || atribuidosDe(e.id).includes(EU().id));
 const pessoasDe = (uid)=>pessoasAtivas().filter(u=>u.unidade_id===uid);
+/* Atribuir à equipe, sempre na hierarquia: superintendência → qualquer pessoa da superintendência;
+   direção → qualquer pessoa da diretoria; coordenação → só a própria coordenação. */
+function escopoAtrib(){ const eu = EU();
+  if(eu.papel==='superintendente') return desc(CONFIG.raiz);
+  if(eu.papel==='diretora') return desc(eu.unidade_id);
+  if(eu.papel==='coordenador') return [eu.unidade_id];
+  return []; }
+const podeAtribuir = (e)=>!!e && (podeGerir(e.unidade_id) || ehSuper());
+function pessoasAtrib(uidCard){ const esc0 = escopoAtrib();
+  return pessoasAtivas().filter(u=>u.papel!=='leitura' && esc0.includes(u.unidade_id))
+    .sort((a,b)=>((a.unidade_id===uidCard?0:1)-(b.unidade_id===uidCard?0:1)) || String(U(a.unidade_id)?.sigla).localeCompare(String(U(b.unidade_id)?.sigla)) || a.nome.localeCompare(b.nome,'pt')); }
+/* caixinhas de "Atribuir à equipe", agrupadas por unidade; quem já está e ficou fora do seu alcance continua (não dá para tirar) */
+function chksAtrib(uidCard, marcados, pref){
+  const l = pessoasAtrib(uidCard), ids = l.map(u=>u.id), fora = (marcados||[]).filter(i=>!ids.includes(i));
+  const grupos = []; l.forEach(u=>{ let g = grupos.find(x=>x.u===u.unidade_id); if(!g) grupos.push(g = {u:u.unidade_id, l:[]}); g.l.push(u); });
+  return `${grupos.map(g=>`<div class="atr-gr"><span class="atr-gr-h">${esc(U(g.u)?.sigla||'')}${g.u===uidCard?' · desta demanda':''}</span><div class="chks">${g.l.map(c=>`<label class="chk" for="${pref}-${c.id}"><input type="checkbox" id="${pref}-${c.id}" name="atrib" value="${c.id}" ${(marcados||[]).includes(c.id)?'checked':''}> ${esc(c.nome)} <small>${PAPEL[c.papel]}</small></label>`).join('')}</div></div>`).join('') || '<span class="note">Ninguém no seu alcance para atribuir.</span>'}
+    ${fora.map(i=>`<input type="hidden" name="atrib" value="${i}"><span class="pill muted">${esc(nomeU(i))} · ${esc(U((DB.usuarios.find(x=>x.id===i)||{}).unidade_id)?.sigla||'')}</span>`).join(' ')}`;
+}
 const coordsDe = (uid)=>pessoasDe(uid).filter(u=>u.papel==='coordenador').map(u=>u.id);
 const nomeU = (id)=>DB.usuarios.find(u=>u.id===id)?.nome || '';
 const agoraStr = ()=>{ const n=new Date(); return iso(n)+' '+String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0'); };
@@ -7547,7 +7636,13 @@ const campoMencao = (id, name, rotulo, placeholder, req)=>`<div class="field ful
   <textarea id="${id}" name="${name}" data-mencao ${req?'required':''} placeholder="${esc(placeholder)}"></textarea><div class="mencao-pop" id="men-${id}" hidden></div></div>`;
 
 /* ---------- Apoio a outras coordenações ---------- */
+const minhasDemandas = ()=>DB.entregas.filter(e=>e.descartada!=='SIM' && atribuidosDe(e.id).includes(EU().id));
 function viewApoio(){
+  if(EU().papel==='equipe'){ const l = minhasDemandas(), ab = l.filter(e=>e.status!=='concluida').sort(ordenarAtencao), fe = l.filter(e=>e.status==='concluida');
+    return `<div class="head"><div><div class="eyebrow">Minhas demandas</div><h1>Minhas demandas</h1>
+      <p>Tudo o que está atribuído a você, da sua coordenação e de outras. Clique para atualizar.</p></div></div>
+    <section class="panel"><div class="rows">${ab.length?ab.map(e=>linhaEntrega(e,true)).join(''):'<p class="note">Nenhuma demanda em aberto com você.</p>'}</div>
+    ${fe.length?`<details style="margin-top:12px"><summary class="note">Concluídas · ${fe.length}</summary><div class="rows">${fe.map(e=>linhaEntrega(e,true)).join('')}</div></details>`:''}</section>`; }
   const l = meuApoio().sort(ordenarAtencao);
   return `<div class="head"><div><div class="eyebrow">Apoio</div><h1>Meu apoio a outras coordenações</h1>
     <p>Entregas de outras coordenações em que você foi chamado(a) como apoio. Você vê e edita só estas entregas; o resto da coordenação continua fechado.</p></div></div>
@@ -7615,6 +7710,8 @@ function modalEntrega(id){
       <div><small>Prioridade</small><b>${esc(priorNome(e.prioridade))}</b></div><div><small>Impedimento</small><b style="color:${e.impedimento?'var(--crit)':'inherit'}">${esc(e.impedimento||'Nenhum')}</b></div></div>
     ${caixaPlannerEntrega(e)}
     ${blocoPlannerDetalhes(e)}
+    ${ligadaPlanner(e) ? (rotPortal(e).length||podeRotular(e) ? `<section class="pl-det"><div class="pl-det-l"><small>Rótulos do portal</small>${edRotulos(e, true)}</div></section>` : '')
+      : `<section class="pl-det"><div class="pl-det-l"><small>Rótulos</small>${edRotulos(e)}</div>${anexosDe(e).length?`<div class="pl-det-l"><small>Anexos (${anexosDe(e).length})</small><div class="nd-ans">${anexosDe(e).map(linhaAnexo).join('')}</div></div>`:''}</section>`}
     ${destinosEnc(e).length ? `<div class="enc-modal"><span class="note">Está na <b>${esc(u.sigla)}</b>.</span>${ctlEncaminhar(e)}</div>` : ''}
     ${e.descricao||e.ref_externa?`<div class="origem">${e.ref_externa?`<span class="note">${esc(e.ref_externa)}</span>`:''}${e.descricao?`<p>${esc(e.descricao).replace(/\n/g,'<br>')}</p>`:''}</div>`:''}
     <div class="actions" style="justify-content:flex-start"><button class="btn" data-act="resumo" data-id="${e.id}">Resumo para responder</button>${botaoExcluirCard(e)}${false && e.planner_id?`<button class="btn" data-act="cc-abrir" data-id="${e.id}">Colar o chat do Planner</button>`:''}
@@ -7629,8 +7726,7 @@ function modalEntrega(id){
       <label class="field full chk" for="m-valida"><input type="checkbox" id="m-valida" name="em_validacao" ${sim(e.em_validacao)?'checked':''}> Em validação <span class="note" style="font-weight:400">(o trabalho está pronto e aguarda conferência)</span></label>
       <label class="field" for="m-prior">Prioridade${e.planner_id&&!ehSuper()?` <span class="note">(vem do Planner)</span><input type="hidden" name="prioridade" value="${e.prioridade}">`:''}<select id="m-prior" ${e.planner_id&&!ehSuper()?'disabled':'name="prioridade"'}>${DB.prioridades.map(s=>`<option value="${s.id}" ${e.prioridade===s.id?'selected':''}>${esc(s.nome)}</option>`).join('')}</select></label>
       <label class="field full" for="m-pasta">Pasta<select id="m-pasta" name="pasta_id"><option value="">Sem pasta</option>${optsPastas(e.unidade_id,e.pasta_id)}</select></label>
-      ${ger ? `<fieldset class="field full atrib"><legend>Responsáveis (só quem coordena e a diretora mudam)</legend><div class="chks">${cands.filter(c=>!ehApoio(c.id,e)).map(c=>`<label class="chk" for="atr-${c.id}"><input type="checkbox" id="atr-${c.id}" name="atrib" value="${c.id}" ${atr.includes(c.id)?'checked':''}> ${esc(c.nome)} <small>${PAPEL[c.papel]}</small></label>`).join('')}</div>
-        <details class="apoio-box" ${atr.some(i=>ehApoio(i,e))?'open':''}><summary>Apoio de outra coordenação</summary><p class="note">A pessoa passa a ver e editar só esta entrega.</p><div class="chks">${pessoasAtivas().filter(x=>x.unidade_id!==e.unidade_id && x.papel!=='diretora' && x.papel!=='leitura').map(c=>`<label class="chk" for="atr-${c.id}"><input type="checkbox" id="atr-${c.id}" name="atrib" value="${c.id}" ${atr.includes(c.id)?'checked':''}> ${esc(c.nome)} <small>${esc(U(c.unidade_id).sigla)}</small></label>`).join('')}</div></details></fieldset>` : ''}
+      ${podeAtribuir(e) ? `<fieldset class="field full atrib"><legend>Atribuir à equipe</legend>${chksAtrib(e.unidade_id, atr, 'atr')}</fieldset>` : ''}
       <label class="field full" for="m-bloq">Impedimento (deixe em branco se não houver)<input type="text" id="m-bloq" name="impedimento" value="${esc(e.impedimento)}"></label>
       ${campoMencao('m-reg','reg','Registro de andamento','O que avançou? Use @ para marcar alguém.')}
     </div>${acoes('Salvar')}</form>`
@@ -7641,16 +7737,26 @@ function modalEntrega(id){
     <div><h3 style="margin-bottom:8px">Histórico</h3><div class="hist">${regs.length?regs.map(r=>`<div>${renderTexto(r.texto)}<small class="resp">${avatar(DB.usuarios.find(y=>y.id===r.autor_id), 18)}${fmt(r.data)} · ${esc(r.autor)}${r.tipo==='comentario'?' · comentário':''}</small></div>`).join(''):'<p class="note">Sem registros.</p>'}</div></div>`);
   const r = $('#m-pct'); r && r.addEventListener('input', ()=>$('#m-pct-out').textContent = r.value+'%');
 }
+/* Nova demanda (um botão só na coordenação): vira um card só do portal, com anexos, pasta, prazo e quem faz */
+const ORIGEM_NOVA = {portal:'Demanda interna', whatsapp:'WhatsApp', planner:'Planner / subsecretaria', outro:'E-mail, reunião ou telefone'};
 function modalNova(uid, pid){
-  const cands = pessoasDe(uid).filter(x=>x.papel!=='leitura');
-  modal(`<div class="modal-h"><h2>Nova entrega · ${esc(U(uid).sigla)}</h2>${xBtn}</div>
+  modal(`<div class="modal-h"><div><div class="eyebrow">Nova demanda · ${esc(U(uid).sigla)}</div><h2>Criar um card no portal</h2><p class="note">O card fica só no portal (aparece em verde). Para o subsecretário ver, a SIR leva para o Planner.</p></div>${xBtn}</div>
+    <p class="nd-ia"><button type="button" class="btn small" data-act="planner" data-v="${uid}">Tem a mensagem ou um print? Deixar a IA preencher</button></p>
     <form data-form="nova" data-u="${uid}" style="display:flex;flex-direction:column;gap:12px"><div class="fields">
-      <label class="field full" for="n-titulo">Entrega<input type="text" id="n-titulo" name="titulo" required placeholder="Ex.: Relatório do 3º quadrimestre"></label>
+      <label class="field full" for="n-titulo">Demanda<input type="text" id="n-titulo" name="titulo" required maxlength="200" placeholder="Ex.: Levantar as obras paradas do Rio Doce"></label>
+      <label class="field full" for="n-desc">O que foi pedido (opcional)<textarea id="n-desc" name="descricao" rows="3" maxlength="2000" placeholder="Quem pediu, o que precisa entregar, detalhes"></textarea></label>
+      <label class="field" for="n-origem">De onde veio<select id="n-origem" name="origem">${Object.entries(ORIGEM_NOVA).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label>
       <label class="field" for="n-pasta">Pasta<select id="n-pasta" name="pasta_id"><option value="">Sem pasta</option>${optsPastas(uid,pid)}</select></label>
       <label class="field" for="n-prior">Prioridade<select id="n-prior" name="prioridade">${DB.prioridades.map(s=>`<option value="${s.id}" ${s.id==='media'?'selected':''}>${esc(s.nome)}</option>`).join('')}</select></label>
       <label class="field" for="n-prazo">Prazo<input type="date" id="n-prazo" name="prazo" value="${dRel(30)}" required></label>
-      <fieldset class="field full atrib"><legend>Responsáveis (recebem notificação)</legend><div class="chks">${cands.map(c=>`<label class="chk" for="natr-${c.id}"><input type="checkbox" id="natr-${c.id}" name="atrib" value="${c.id}"> ${esc(c.nome)} <small>${PAPEL[c.papel]}</small></label>`).join('')||'<span class="note">Cadastre a equipe na aba Equipe.</span>'}</div></fieldset>
-    </div>${acoes('Criar entrega')}</form>`);
+      <fieldset class="field full rot-ed"><legend>Rótulos</legend><div class="chks">${rotulosSugeridos().map((r,i)=>`<label class="chk" for="nrot-${i}"><input type="checkbox" id="nrot-${i}" name="rot" value="${esc(r)}"> ${chipRotulo(r)}</label>`).join('')}</div>
+        <input type="text" name="rot_novo" maxlength="40" placeholder="Outro rótulo (opcional)" aria-label="Outro rótulo"></fieldset>
+      <fieldset class="field full atrib"><legend>Atribuir à equipe (recebem aviso)</legend>${chksAtrib(uid, [], 'natr')}</fieldset>
+      <fieldset class="field full nd-anexos"><legend>Anexos</legend>
+        <div class="nd-link"><input type="url" name="an_url" placeholder="Link (SharePoint, Drive, SEI…)" aria-label="Link do anexo"><input type="text" name="an_nome" maxlength="120" placeholder="Nome do link" aria-label="Nome do link"></div>
+        <label class="anexar" for="n-arq">ou anexar arquivos<input type="file" id="n-arq" name="arquivo" multiple></label>
+        <p class="lgpd-line">Até 10 MB cada. Não anexe documentos com dados de pacientes ou CPF.</p></fieldset>
+    </div>${acoes('Criar demanda')}</form>`, 'nd-modal');
 }
 
 /* =====================================================================
@@ -7898,7 +8004,7 @@ function passosTour(){
   } else {
     L.push({alvo:`.side a[href="#${eu.unidade_id}"]`, t:`Sua coordenação · ${sig}`, x:'Aqui ficam as entregas em que você está atribuído(a), as pastas e documentos, Como fazemos e os contatos. Abra uma entrega para atualizar o andamento e comentar.'});
   }
-  L.push({alvo:'.side a[href="#apoio"]', t:'Apoio a outras coordenações', x:'Entregas de outras coordenações em que você foi chamado(a) para ajudar.'});
+  L.push({alvo:'.side a[href="#apoio"]', t:EU().papel==='equipe'?'Minhas demandas':'Apoio a outras coordenações', x:EU().papel==='equipe'?'Tudo o que está com você, da sua coordenação e de outras.':'Entregas de outras coordenações em que você foi chamado(a) para ajudar.'});
   L.push({alvo:'[data-act="sino"]', t:'Avisos', x:'O sininho avisa quando alguém te atribui uma tarefa, te marca com @ ou responde algo seu.'});
   L.push({alvo:'[data-act="meu-perfil"]', t:'Seu perfil', x:'Coloque a sua foto e um resumo do que você faz: aparecem no Quem é quem. Aqui também ficam o telefone e os lembretes.'});
   L.push({alvo:'.side a[href="#guia"]', t:'Guia de chegada', x:'Quem é quem: o organograma da superintendência, com o que cada pessoa faz e como falar com ela.'});
@@ -7950,7 +8056,7 @@ function passosTourTela(chave){
     {alvo:'#view [data-act="tab"][data-v="como"]', t:'Como fazemos', x:'Como cada atividade é feita, passo a passo. Explique falando ou escrevendo e o portal monta as etapas. Serve para quem chega e para ninguém depender de uma pessoa só.'},
     {alvo:'#view [data-act="tab"][data-v="contatos"]', t:'Contatos', x:'Com quem cada assunto se resolve: área técnica, regionais, parceiros. Escreva como a pessoa pode ajudar.'},
     {alvo:'#view [data-act="tab"][data-v="equipe"]', t:'Equipe', x:'Quem está na coordenação e quantas entregas cada pessoa tem.'},
-    {alvo:'#view [data-act="nova"]', t:'Nova entrega', x:'Crie uma entrega: o que foi pedido, a pasta, o prazo, a prioridade e quem faz. A pessoa recebe o aviso no sininho.'},
+    {alvo:'#view [data-act="nova"]', t:'Nova demanda', x:'Crie um card só do portal: o que foi pedido, anexos, rótulos, a pasta, o prazo e quem faz. Ele aparece em verde, e a pessoa recebe o aviso no sininho.'},
     {alvo:'#view [data-act="boletim"]', t:'Boletim', x:'Um resumo pronto da coordenação para imprimir ou mandar: o que andou, o que está atrasado e o que vem.'},
     {alvo:'[data-act="tour-tela"][data-v="coord"]', t:'Quando quiser', x:'Este botão repete o passeio desta tela. No Manual estão os passos com mais detalhe.'}];
 }
@@ -8050,12 +8156,13 @@ document.addEventListener('click', (ev)=>{
   if(a==='org-dir' || a==='org-coord') return orgAlternar(el, a, v);
   if(a==='foto-pessoa' || a==='ver-pessoa') return modalPerfil(v);
   if(a==='foto-remover'){ if(!podeTrocarFoto(v)) return; const rs=rascunhoPerfil(); const u=DB.usuarios.find(x=>x.id===v); delete u.foto; salvar(); render(); modalPerfil(v, rs); toast('Foto retirada'); return; }
-  if(a==='baixar-anexo'){ const d=DB.documentos.find(x=>x.id===v);
+  if(a==='baixar-anexo'){ const d=DB.documentos.find(x=>x.id===v); if(!d) return toast('Esse arquivo está na pasta da coordenação, que você não acessa.');
     if(d.armazenamento==='drive'){ toast('Buscando no Drive…'); ARQ_DRIVE.baixar(d).then(b=>baixar(d.arquivo_nome, b)).catch(err=>toast(err.message)); return; }
     ANEXOS.ler(v).then(b=>{ if(b) baixar(d.arquivo_nome, b); else toast('O arquivo não está neste navegador. No protótipo, anexos ficam só em quem anexou.'); }); return; }
   if(a==='pk-prio-sir'){ const e = E(el.dataset.id); if(e && ehSuper()){ e.prioridade_sir = prioSIR(e) ? 'NÃO' : 'SIM'; salvar(); render(); modalTarefaPK(e.id); toast(prioSIR(e) ? 'Marcada como prioridade da semana' : 'Saiu das prioridades da semana'); } return; }
   if(a==='pz-prio-limpar'){ if(!ehSuper()) return; const l = DB.entregas.filter(prioSIR); l.forEach(e=>{ e.prioridade_sir = 'NÃO'; }); salvar(); render(); toast(l.length ? `${l.length} prioridades desmarcadas` : 'Nenhuma prioridade marcada'); return; }
-  if(a==='pk-at-rm'){ const e = E(el.dataset.id), uid = el.dataset.u; if(e && podeGerir(e.unidade_id) && !doPlanner(e.id, uid)){ definirAtribuicoes(e, atribuidosDe(e.id).filter(x=>x!==uid)); salvar(); render(); modalTarefaPK(e.id); toast(`${nomeU(uid)} saiu da tarefa`); } return; }
+  if(a==='rot-rm'){ const e = E(el.dataset.id); if(!podeRotular(e)) return; e.rotulos_portal = rotPortal(e).filter(x=>x!==el.dataset.v); e.atualizado_em = hojeISO(); salvar(); render(); if(document.querySelector('.pk-modal')) modalTarefaPK(e.id); else modalEntrega(e.id); return; }
+  if(a==='pk-at-rm'){ const e = E(el.dataset.id), uid = el.dataset.u; if(e && podeAtribuir(e) && !doPlanner(e.id, uid) && escopoAtrib().includes((DB.usuarios.find(x=>x.id===uid)||{}).unidade_id)){ definirAtribuicoes(e, atribuidosDe(e.id).filter(x=>x!==uid)); salvar(); render(); modalTarefaPK(e.id); toast(`${nomeU(uid)} saiu da tarefa`); } return; }
   if(a==='pasta-excluir'){ const p = P(v); if(!p || !podeGerir(p.unidade_id)) return; const nd = docsDe(p.id).length, ne = DB.entregas.filter(e=>e.pasta_id===p.id).length, np = DB.procedimentos.filter(x=>x.pasta_id===p.id).length;
     modal(`<div class="modal-h"><div><div class="eyebrow">${esc(p.grupo)}</div><h2>Excluir a pasta “${esc(p.nome)}”?</h2></div>${xBtn}</div>
       <ul class="prose-ol" style="list-style:disc">${nd?`<li>${nd===1?'Sai o <b>documento</b>':`Saem os <b>${nd} documentos</b>`} da pasta, com os arquivos anexados.</li>`:'<li>A pasta não tem documentos.</li>'}
@@ -8327,6 +8434,7 @@ document.addEventListener('click', (ev)=>{
 document.addEventListener('change', (ev)=>{
   if(ev.target.dataset.act==='k-fp'){ UI.kPasta = ev.target.value; render(); return; }
   if(ev.target.dataset.act==='ag-reg-sel'){ AG.fReg = ev.target.value; if(AG.fReg) AG.regAbertas.add(AG.fReg); render(); return; }
+  if(ev.target.id==='spl-url'){ const n = $('#spl-nome'); if(n && !n.value) n.value = nomeDoLinkSP(ev.target.value); }
   if(ev.target.id==='agf-setor'){ const n = $('#agf-novo'); if(n) n.hidden = ev.target.value!=='__novo'; }
   const a = ev.target.dataset.act;
   if(a==='filtro'){ UI.filtroPasta=ev.target.value; render(); }
@@ -8334,9 +8442,12 @@ document.addEventListener('change', (ev)=>{
   if(a==='pk-campo'){ const e = E(ev.target.dataset.id); if(e){ mudarCampoPK(e, ev.target.dataset.k, ev.target.value); render(); modalTarefaPK(e.id); } }
   if(a==='pk-ck' || a==='mt-ck'){ const e = E(ev.target.dataset.id); if(e && podeChecklist(e)){ const i = +ev.target.dataset.v, l = checklistDe(e).slice(); l[i] = {...l[i], ok:ev.target.checked, feito_em:ev.target.checked?hojeISO():''};
       aplicarChecklist(e, l, ev.target.checked ? `✓ ${l[i].t} (${l.filter(c=>c.ok).length}/${l.length})` : ''); render(); if(a==='pk-ck') modalTarefaPK(e.id); else modalEntrega(e.id); } }
-  if(a==='pk-at-add'){ const e = E(ev.target.dataset.id), uid = ev.target.value; if(e && uid && podeGerir(e.unidade_id) && !atribuidosDe(e.id).includes(uid)){
+  if(a==='pk-at-add'){ const e = E(ev.target.dataset.id), uid = ev.target.value; if(e && uid && podeAtribuir(e) && pessoasAtrib(e.unidade_id).some(u=>u.id===uid) && !atribuidosDe(e.id).includes(uid)){
       definirAtribuicoes(e, [...atribuidosDe(e.id), uid]); notificar([uid], 'atribuicao', e, `${EU().nome} colocou você na tarefa "${e.titulo}"`); salvar(); render(); modalTarefaPK(e.id); toast(`${nomeU(uid)} está na tarefa (só no portal)`); } }
-  if(a==='pk-rot-add'){ const e = E(ev.target.dataset.id); if(e && ev.target.value && !e.planner_id && podeGerir(e.unidade_id)){ e.rotulos = [...rotulosDe(e), ev.target.value]; salvar(); render(); modalTarefaPK(e.id); } }
+  if(a==='pk-rot-add'){ const e = E(ev.target.dataset.id); let v = ev.target.value; if(!e || !v || !podeRotular(e)) return;
+    if(v==='__novo'){ v = (prompt('Nome do novo rótulo (ex.: Demanda do Gabinete)')||'').trim(); if(!v){ ev.target.value=''; return; } if(!guardaLGPD([v])) return; v = corta(v, 40); }
+    if(!rotulosDe(e).includes(v)){ e.rotulos_portal = [...rotPortal(e), v]; e.atualizado_em = hojeISO(); salvar(); render(); }
+    if(document.querySelector('.pk-modal')) modalTarefaPK(e.id); else modalEntrega(e.id); return; }
   if(a==='pz-pend'){ PZ.soPendentes = ev.target.checked; render(); }
   if(a==='reu-fdir'){ REU.fDir = ev.target.value; REU.fCoord = ''; guardarReu(); render(); }
   if(a==='reu-fcoord'){ REU.fCoord = ev.target.value; guardarReu(); render(); }
@@ -8418,7 +8529,7 @@ document.addEventListener('submit', (ev)=>{
     const imp = (fd.impedimento||'').trim(); if(imp && imp!==e.impedimento) mud.push(`impedimento: ${imp}`);
     Object.assign(e,{em_validacao:valida,status:fd.status,percentual:fd.status==='concluida'?100:+fd.percentual,prazo:fd.prazo,prioridade:fd.prioridade,pasta_id:fd.pasta_id,impedimento:imp,atualizado_em:hoje});
     let novos = [];
-    if(podeGerir(e.unidade_id)){ const antes = atribuidosDe(e.id); novos = definirAtribuicoes(e, new FormData(f).getAll('atrib')); if(novos.length || antes.length!==atribuidosDe(e.id).length) mud.push(`responsáveis: ${e.responsavel}`); }
+    if(podeAtribuir(e) && f.querySelector('input[name=atrib]')){ const antes = atribuidosDe(e.id), ok = new Set([...pessoasAtrib(e.unidade_id).map(u=>u.id), ...antes]); novos = definirAtribuicoes(e, new FormData(f).getAll('atrib').filter(i=>ok.has(i))); if(novos.length || antes.length!==atribuidosDe(e.id).length) mud.push(`responsáveis: ${e.responsavel}`); }
     const reg = (fd.reg||'').trim(), texto = [reg, mud.length?`(${mud.join(', ')})`:''].filter(Boolean).join(' ');
     if(texto) DB.registros.push({id:novoId('reg'),entrega_id:e.id,unidade_id:e.unidade_id,data:hoje,autor:eu.nome,autor_id:eu.id,tipo:'andamento',texto});
     const men = mencionados(reg);
@@ -8439,14 +8550,29 @@ document.addEventListener('submit', (ev)=>{
     salvar(); render(); modalEntrega(e.id); toast('Comentário registrado'+(men.length?' e pessoas avisadas':''));
   }
   if(tipo==='nova'){
-    if(!guardaLGPD([fd.titulo])) return;
-    const eu = EU(), e = {id:novoId('ent'),unidade_id:f.dataset.u,pasta_id:fd.pasta_id,titulo:fd.titulo.trim(),descricao:'',origem:'portal',ref_externa:'',responsavel:'',prioridade:fd.prioridade,status:'iniciar',prazo:fd.prazo,percentual:0,prioridade_diretoria:'NÃO',impedimento:'',criado_em:hoje,atualizado_em:hoje};
+    if(!guardaLGPD([fd.titulo, fd.descricao, fd.an_nome, fd.rot_novo])) return;
+    const uid = f.dataset.u; if(!podeGerir(uid)) return;
+    const arqs = [...(f.querySelector('#n-arq')?.files||[])];
+    if(arqs.some(x=>x.size > LIMITE_ANEXO)) return toast('Algum arquivo passa de 10 MB. Guarde no SharePoint e cole o link.');
+    const anUrl = (fd.an_url||'').trim(); if(anUrl && !/^https:\/\//.test(anUrl)) return toast('O link do anexo precisa começar com https://');
+    const rots = [...new Set([...new FormData(f).getAll('rot'), (fd.rot_novo||'').trim()].filter(Boolean).map(x=>corta(x,40)))];
+    const eu = EU(), e = {id:novoId('ent'),unidade_id:uid,pasta_id:fd.pasta_id||'',titulo:fd.titulo.trim(),descricao:(fd.descricao||'').trim(),origem:fd.origem||'portal',ref_externa:'',responsavel:'',prioridade:fd.prioridade,status:'iniciar',prazo:fd.prazo,percentual:0,prioridade_diretoria:'NÃO',impedimento:'',criado_em:hoje,atualizado_em:hoje,criado_por:eu.id,
+      rotulos_portal:rots, anexos: anUrl ? [{nome:corta((fd.an_nome||'').trim()||anUrl,120), url:anUrl}] : []};
     DB.entregas.push(e);
-    const atr = new FormData(f).getAll('atrib'); definirAtribuicoes(e, atr);
-    DB.registros.push({id:novoId('reg'),entrega_id:e.id,unidade_id:e.unidade_id,data:hoje,autor:eu.nome,autor_id:eu.id,tipo:'andamento',texto:`Entrega criada${atr.length?' e atribuída a '+e.responsavel:''}.`});
+    const ok = new Set(pessoasAtrib(uid).map(u=>u.id)), atr = new FormData(f).getAll('atrib').filter(i=>ok.has(i)); definirAtribuicoes(e, atr);
+    /* arquivos: viram documentos da pasta escolhida (ou de "Anexos das demandas") e ficam ligados ao card */
+    const subir = [];
+    if(arqs.length){
+      let pa = e.pasta_id ? P(e.pasta_id) : DB.pastas.find(x=>x.unidade_id===uid && x.nome==='Anexos das demandas');
+      if(!pa){ pa = {id:novoId('pas'),unidade_id:uid,grupo:'Demandas',nome:'Anexos das demandas',descricao:'Arquivos anexados ao criar demandas no portal.',responsavel:eu.nome,modelo:'',criado_em:hoje}; DB.pastas.push(pa); }
+      arqs.forEach(arq=>{ const d = {id:novoId('doc'),pasta_id:pa.id,nome:arq.name.replace(/\.[^.]+$/,''),tipo:'Documento',url:'',armazenamento:'anexo',arquivo_nome:arq.name,arquivo_tamanho:arq.size,atualizado_em:hoje,atualizado_por:eu.id,entrega_id:e.id};
+        DB.documentos.push(d); e.anexos.push({nome:arq.name, doc_id:d.id}); subir.push([d, arq]); });
+    }
+    DB.registros.push({id:novoId('reg'),entrega_id:e.id,unidade_id:e.unidade_id,data:hoje,autor:eu.nome,autor_id:eu.id,tipo:'andamento',texto:`Demanda criada no portal (${ORIGEM_NOVA[e.origem]||'interna'})${atr.length?' e atribuída a '+e.responsavel:''}.`});
     notificar(atr,'atribuicao',e,`${eu.nome} atribuiu a você "${e.titulo}"`);
-    notificar(coordsDe(e.unidade_id).filter(x=>!atr.includes(x)),'criacao',e,`${eu.nome} criou "${e.titulo}" na ${U(e.unidade_id).sigla}`);
-    salvar(); fechar(); if(!UI.pasta) UI.tab='esteira'; render(); toast('Entrega criada'+(atr.length?' e responsáveis avisados':''));
+    notificar(coordsDe(e.unidade_id).filter(x=>!atr.includes(x) && x!==eu.id),'criacao',e,`${eu.nome} criou "${e.titulo}" na ${U(e.unidade_id).sigla}`);
+    salvar(); fechar(); if(!UI.pasta) UI.tab='esteira'; render(); toast('Demanda criada'+(atr.length?' e pessoas avisadas':''));
+    subir.forEach(([d, arq])=>{ if(ARQ_DRIVE.ativo()) ARQ_DRIVE.enviar(d, arq).then(()=>{ salvar(); }).catch(err=>toast(err.message)); else ANEXOS.salvar(d.id, arq); });
   }
   if(tipo==='pasta'){
     const modelo = f.dataset.m;
@@ -8554,6 +8680,7 @@ document.addEventListener('submit', (ev)=>{
   if(tipo==='pl-buckets'){ salvarBucketsPlanner(fd); return; }
   if(tipo==='pedir-login'){ salvarPedidoLogin(f, fd); return; }
   if(tipo==='sp-importar'){ salvarImportarSP(f); return; }
+  if(tipo==='sp-link'){ salvarLinkSP(f, fd); return; }
   if(tipo==='contato'){ if(!guardaLGPD([fd.nome, fd.area, fd.assunto])) return;
     const pids = new FormData(f).getAll('pastas');
     const dados = {unidade_id:f.dataset.u,pasta_id:pids[0]||'',pasta_ids:pids,nome:fd.nome.trim(),area:fd.area.trim(),assunto:fd.assunto.trim(),email:fd.email.trim(),telefone:fd.telefone.trim(),agenda_id:f.dataset.ag||''};
