@@ -1611,6 +1611,16 @@ body.sem-sessao #chat-btn, body.sem-sessao .chat-fab, body.sem-sessao .chat{disp
   .row.pessoa .toolbar > *{width:auto;min-width:0;padding:0 14px}
   .row.pessoa .toolbar > .eq-vazio{display:none}
 }
+.sp-passos{list-style:none;margin:6px 0 10px;padding:0;display:flex;flex-direction:column;gap:10px}
+.sp-passo{display:flex;gap:12px;align-items:flex-start;background:var(--soft,#f3f6f7);border-radius:12px;padding:12px 14px}
+.sp-passo p{margin:4px 0 0;font-size:13px;line-height:1.5}
+.sp-n{flex:0 0 28px;height:28px;border-radius:50%;background:var(--accent,#0f5f6e);color:#fff;display:grid;place-items:center;font-weight:700}
+.sp-passo .field{margin-top:8px}.sp-btn{margin-top:10px;display:inline-flex}
+.sp-lista{display:flex;flex-direction:column;gap:6px;max-height:280px;overflow:auto;margin:8px 0}
+.sp-pasta{display:grid;grid-template-columns:auto auto 1fr auto;gap:6px 8px;align-items:center;border:1px solid var(--line,#dfe6e8);border-radius:10px;padding:8px 10px}
+.sp-pasta small{grid-column:3/5}.sp-pasta .ic-pasta{width:16px;height:12px;border-radius:2px;background:#e9b949}
+.sp-aviso{background:#fff4e0;border-radius:10px;padding:10px 12px;font-size:13px}
+.sp-modal{max-width:680px}
 </style>
 </head>
 <body>
@@ -3046,7 +3056,7 @@ function viewPastas(id){
         <span class="toolbar"><span class="pill muted num">${docs.length} itens</span>${pend?`<span class="pill warn num">${pend} pendente${pend>1?'s':''}</span>`:docs.length?'<span class="pill ok">Completa</span>':''}<span class="pill num">${le} em curso</span></span></button>`}).join('')}
       ${g==='Planos de investimento'&&podeConhecimento(id)?`<button class="folder template" data-act="novapasta" data-v="${id}" data-m="plano_investimento"><span class="ic"></span><h3>Novo plano de investimento</h3><p>Cria a pasta já com os documentos padrão de um plano para a equipe preencher.</p></button>`:''}
     </div>`).join('')}
-    ${podeConhecimento(id)?`<div><button class="btn" data-act="novapasta" data-v="${id}">Nova pasta</button></div>`:''}`;
+    ${podeConhecimento(id)?`<div class="toolbar"><button class="btn" data-act="novapasta" data-v="${id}">Nova pasta</button><button class="btn" data-act="sp-abrir" data-v="${id}">Trazer pasta do SharePoint</button></div>`:''}`;
 }
 
 function viewPasta(p){
@@ -3519,6 +3529,95 @@ function modalPasta(uid, modelo){
       <label class="field" for="p-resp">Responsável<input type="text" id="p-resp" name="responsavel" required></label>
       <label class="field full" for="p-desc">Descrição<input type="text" id="p-desc" name="descricao"></label></div>
     ${modelo?`<p class="note">A pasta já nasce com: ${docsModelo.map(m=>esc(m.nome_documento)).join('; ')}.</p>`:''}${acoes('Criar pasta')}</form>`);
+}
+/* ---------- Importar uma pasta do SharePoint: cada arquivo vira um documento com link; cada subpasta, uma pasta ----------
+   Lê a planilha do "Exportar para Excel" do SharePoint (o link fica no nome do arquivo) ou um CSV/Excel com colunas de nome, link e caminho. */
+const SP = {uid:'', itens:[], base:'', raiz:'', arquivos:[], semLink:0};
+function modalImportarSP(uid){
+  if(!podeConhecimento(uid)) return;
+  Object.assign(SP, {uid, itens:[], base:'', raiz:'', arquivos:[], semLink:0});
+  const passo = (n, t, x)=>`<li class="sp-passo"><span class="sp-n num">${n}</span><div><b>${t}</b><p>${x}</p></div></li>`;
+  modal(`<div class="modal-h"><div><div class="eyebrow">${esc(U(uid).sigla)} · Pastas e documentos</div><h2>Trazer uma pasta do SharePoint</h2>
+      <p class="note">Os arquivos continuam no SharePoint. O portal guarda só o nome e o link de cada um, organizados nas mesmas pastas.</p></div>${xBtn}</div>
+    <ol class="sp-passos">
+      ${passo(1, 'Abra a pasta no SharePoint', 'No navegador, entre na pasta que você quer trazer. Copie o endereço da barra do navegador e cole no campo do passo 4 (ajuda a montar os links, se precisar).')}
+      ${passo(2, 'Quer as subpastas juntas? Mostre tudo numa lista', 'Clique no nome do modo de exibição (ex.: <b>Todos os Documentos</b>, no alto à direita) → <b>Editar exibição atual</b> → em <b>Pastas</b>, marque <b>Mostrar todos os itens sem pastas</b> → <b>OK</b>. Sem permissão para isso? Pule: exporte cada subpasta separada e escolha todas as planilhas juntas no passo 4.')}
+      ${passo(3, 'Exporte para o Excel', 'Na barra de cima, clique em <b>Exportar</b> → <b>Exportar para Excel</b> (às vezes fica no <b>…</b>). Vai baixar um arquivo <b>query.iqy</b>: abra no Excel e clique em <b>Habilitar</b>. Aparece a lista com os arquivos. Salve como <b>Pasta de Trabalho do Excel (.xlsx)</b>.')}
+      ${passo(4, 'Escolha a planilha aqui', `<label class="field" for="sp-url">Endereço da pasta no SharePoint (opcional)<input type="url" id="sp-url" placeholder="https://….sharepoint.com/sites/…"></label>
+        <label class="btn primary sp-btn" for="sp-arq">Escolher planilha(s)<input type="file" id="sp-arq" data-act="sp-arq" accept=".xlsx,.xls,.csv" multiple hidden></label>`)}
+    </ol>
+    <div id="sp-prev"></div>`, 'sp-modal');
+}
+async function lerPlanilhasSP(files){
+  const urlPasta = ($('#sp-url')?.value||'').trim(); let origem = '';
+  try{ origem = urlPasta ? new URL(urlPasta).origin : ''; }catch(e){}
+  const itens = []; let semLink = 0;
+  const achaCol = (cab, re)=>cab.findIndex(c=>re.test(normTxt(String(c||'')).replace(/[{}]/g,'').trim()));
+  for(const f of files){
+    const wb = XLSX.read(await f.arrayBuffer(), {type:'array'});
+    wb.SheetNames.forEach(sn=>{
+      const ws = wb.Sheets[sn]; if(!ws['!ref']) return;
+      const rg = XLSX.utils.decode_range(ws['!ref']), cel = (r,c)=>ws[XLSX.utils.encode_cell({r,c})];
+      let hr = -1, cab = [];
+      for(let r=rg.s.r; r<=Math.min(rg.e.r, rg.s.r+10) && hr<0; r++){ const l = []; for(let c=rg.s.c; c<=rg.e.c; c++){ const x = cel(r,c); l.push(x ? String(x.v) : ''); } if(achaCol(l, /^(nome|name|fileleafref|nome do arquivo)$/)>=0){ hr = r; cab = l; } }
+      if(hr<0) return;
+      const iN = achaCol(cab, /^(nome|name|fileleafref|nome do arquivo)$/), iT = achaCol(cab, /^(tipo de item|item type|isfolder|e pasta|tipo do item)$/),
+        iP = achaCol(cab, /^(caminho|path|folder ?path|caminho da pasta|filedirref|pasta)$/), iL = achaCol(cab, /(link|url|endereco)/);
+      for(let r=hr+1; r<=rg.e.r; r++){
+        const cN = cel(r, rg.s.c+iN); if(!cN || !String(cN.v||'').trim()) continue;
+        const nome = String(cN.v).trim(), tipo = iT>=0 ? String((cel(r, rg.s.c+iT)||{}).v||'') : '';
+        if(/^(pasta|folder|true|sim)$/i.test(tipo.trim())) continue;
+        let caminho = iP>=0 ? String((cel(r, rg.s.c+iP)||{}).v||'').replace(/\\/g,'/').replace(/^\/+|\/+$/g,'') : '';
+        let link = (cN.l && cN.l.Target) || (iL>=0 ? String((cel(r, rg.s.c+iL)||{}).v||'').trim() : '');
+        if(!/^https?:\/\//i.test(link)) link = '';
+        if(!link && origem && caminho) link = origem + '/' + caminho.split('/').map(encodeURIComponent).join('/') + '/' + encodeURIComponent(nome);
+        if(!link){ semLink++; continue; }
+        if(!caminho){ try{ const p = decodeURIComponent(new URL(link).pathname).split('/'); p.pop(); caminho = p.filter(Boolean).join('/'); }catch(e){} }
+        itens.push({nome, link, caminho});
+      }
+    });
+  }
+  /* a raiz é o trecho comum a todos os caminhos; o que vem depois vira a subpasta */
+  const partes = itens.map(i=>i.caminho.split('/').filter(Boolean));
+  let comum = partes.length ? partes[0].slice() : [];
+  partes.forEach(p=>{ let k = 0; while(k<comum.length && k<p.length && comum[k]===p[k]) k++; comum = comum.slice(0,k); });
+  const raiz = comum[comum.length-1] || 'SharePoint';
+  itens.forEach((i,ix)=>{ i.sub = partes[ix].slice(comum.length).join(' / '); });
+  Object.assign(SP, {itens, raiz, semLink});
+  previaSP();
+}
+function previaSP(){
+  const el = $('#sp-prev'); if(!el) return;
+  if(!SP.itens.length){ el.innerHTML = `<div class="sp-aviso">Não achei arquivos com link nessa planilha.${SP.semLink?` ${SP.semLink} arquivo(s) vieram sem link: cole o endereço da pasta no passo 4 e escolha a planilha de novo.`:' Confira se é a planilha do Exportar para Excel, salva como .xlsx.'}</div>`; return; }
+  const grupos = {}; SP.itens.forEach(i=>{ (grupos[i.sub] = grupos[i.sub] || []).push(i); });
+  const ks = Object.keys(grupos).sort((a,b)=>a.localeCompare(b,'pt'));
+  el.innerHTML = `<form data-form="sp-importar" class="sp-form">
+    <div class="org-rotulo">Vai ficar assim · ${SP.itens.length} arquivo${SP.itens.length>1?'s':''} em ${ks.length} pasta${ks.length>1?'s':''}</div>
+    <label class="field" for="sp-grupo">Grupo das pastas no portal<input type="text" id="sp-grupo" name="grupo" maxlength="80" value="${esc(SP.raiz)}"></label>
+    <div class="sp-lista">${ks.map(k=>`<label class="check sp-pasta"><input type="checkbox" name="sel" value="${esc(k)}" checked> <span class="ic-pasta"></span><b>${esc(k||SP.raiz)}</b> <span class="note num">${grupos[k].length} arquivo${grupos[k].length>1?'s':''}</span><small class="note">${grupos[k].slice(0,3).map(i=>esc(i.nome)).join(' · ')}${grupos[k].length>3?' …':''}</small></label>`).join('')}</div>
+    ${SP.semLink?`<p class="note">${SP.semLink} arquivo(s) ficaram de fora por não ter link. Cole o endereço da pasta no passo 4 e escolha a planilha de novo para trazê-los.</p>`:''}
+    <p class="note">Pasta com o mesmo nome que já existe na ${esc(U(SP.uid).sigla)} recebe só os arquivos novos (o que já tem o mesmo link não repete).</p>
+    <div class="actions"><button type="button" class="btn" data-act="fechar">Cancelar</button><button class="btn primary">Trazer para o portal</button></div></form>`;
+}
+function salvarImportarSP(f){
+  if(!podeConhecimento(SP.uid)) return;
+  const sel = new Set([...f.querySelectorAll('input[name=sel]:checked')].map(x=>x.value)); if(!sel.size) return toast('Marque pelo menos uma pasta.');
+  const grupo = (f.querySelector('#sp-grupo').value||'').trim() || SP.raiz, hoje = hojeISO(), eu = EU();
+  const tipoDe = (n)=>/\.(xlsx?|xlsm|csv|ods)$/i.test(n) ? 'Planilha' : /\.pbix$/i.test(n) ? 'Painel' : 'Documento';
+  let nP = 0, nD = 0, rep = 0, primeira = '';
+  [...sel].forEach(k=>{
+    const nome = k || SP.raiz;
+    let p = DB.pastas.find(x=>x.unidade_id===SP.uid && normTxt(x.nome)===normTxt(nome));
+    if(!p){ p = {id:novoId('pas'), unidade_id:SP.uid, grupo, nome, descricao:'Trazida do SharePoint', responsavel:eu.nome, modelo:'', criado_em:hoje}; DB.pastas.push(p); nP++; }
+    if(!primeira) primeira = p.id;
+    const ja = new Set(DB.documentos.filter(d=>d.pasta_id===p.id).map(d=>d.url));
+    SP.itens.filter(i=>i.sub===k).forEach(i=>{
+      if(ja.has(i.link)){ rep++; return; } ja.add(i.link);
+      DB.documentos.push({id:novoId('doc'), pasta_id:p.id, nome:i.nome.replace(/\.[^.]+$/,''), tipo:tipoDe(i.nome), url:i.link, armazenamento:'link', arquivo_nome:'', arquivo_tamanho:'', atualizado_em:hoje, atualizado_por:eu.id}); nD++;
+    });
+  });
+  salvar(); fechar(); UI.pasta = nP===1 && sel.size===1 ? primeira : null; render();
+  toast(`${nD} link${nD===1?'':'s'} em ${sel.size} pasta${sel.size>1?'s':''}${nP?` (${nP} nova${nP>1?'s':''})`:''}${rep?` · ${rep} já estava${rep>1?'m':''}`:''}`);
 }
 function modalLink(did){
   const d = DB.documentos.find(x=>x.id===did);
@@ -6846,6 +6945,13 @@ function respostaLocal(texto){
   if(tem(/^(muito )?(obrigad[oa]|valeu|vlw|brigad[oa]|agradeco|thanks|obg)\b/)) return `<p>Imagina, ${esc(nome1)}! Precisando, é só chamar.</p>`;
   if(tem(/^(tchau|ate mais|ate logo|ate amanha|falou|flw|bom trabalho)\b/)) return `<p>Até mais, ${esc(nome1)}! Bom trabalho.</p>`;
   if(tem(/^(ok|blz|beleza|certo|entendi|perfeito|show|otimo|legal)$/)) return `<p>Combinado! Se precisar de mais alguma coisa, é só perguntar.</p>`;
+  /* SharePoint: "como trago uma pasta do sharepoint?", "importar arquivos do sharepoint" */
+  if(tem(/share ?point|sharepoint|one ?drive/) && tem(/(trazer|trago|traz|importa|copia|copiar|colocar|coloco|levar|subir|pasta|arquivos|links?)/)){
+    const un = eu.unidade_id && U(eu.unidade_id) && podeConhecimento(eu.unidade_id) ? eu.unidade_id : '';
+    return `<p>Dá para trazer uma pasta inteira do SharePoint: cada arquivo vira um link no portal, e cada subpasta vira uma pasta. Os arquivos continuam no SharePoint.</p>
+      <ol class="as-lista"><li>Abra a pasta no SharePoint, no navegador.</li><li>Para trazer as subpastas juntas: clique em <b>Todos os Documentos</b> → <b>Editar exibição atual</b> → marque <b>Mostrar todos os itens sem pastas</b> → OK.</li><li>Clique em <b>Exportar</b> → <b>Exportar para Excel</b>, abra o arquivo no Excel (<b>Habilitar</b>) e salve como <b>.xlsx</b>.</li><li>No portal, entre na sua coordenação, aba de pastas, e clique em <b>Trazer pasta do SharePoint</b>. Escolha a planilha, confira e confirme.</li></ol>
+      ${un?`<p><button class="as-link" data-act="sp-abrir" data-v="${un}">Abrir o passo a passo agora</button></p>`:'<p class="note">Quem pode criar pastas na coordenação vê o botão Trazer pasta do SharePoint.</p>'}`;
+  }
   /* agenda: "quando será o encontro gerencial?", "o que tenho amanhã?", "minha agenda da semana" */
   if(tem(/\bamanha\b/) && !tem(/vence/)){
     const am = diaLocal(1), cs = (DB.compromissos||[]).filter(c=>c.usuario_id===eu.id && c.data===am).sort((a,b)=>String(a.hora_inicio).localeCompare(String(b.hora_inicio)));
@@ -7911,7 +8017,7 @@ document.addEventListener('click', (ev)=>{
   const pop = $('#notif-pop'); if(pop && !pop.hidden && !ev.target.closest('#notif-pop') && !ev.target.closest('#sino')) pop.hidden = true;
   const el = ev.target.closest('[data-act]'); if(!el) return;
   const a = el.dataset.act, v = el.dataset.v;
-  if(['ac-desde','filtro','filtro-status','filtro-prior','relescopo','relmodo','busca','r-uni','quem','papel','foto-arq','ics-arq','av-pessoa','pz-f','pz-busca','pz-pend','pz-arq','pl-exp-arq','pz-reuniao','reu-card','reu-fdir','reu-fcoord','bk-escopo','bk-pessoa','bk-arq','pk-campo','pk-ck','pk-rot-add','pk-at-add','mt-ck','ag-arq','ag-q'].includes(a)) return;
+  if(['ac-desde','filtro','filtro-status','filtro-prior','relescopo','relmodo','busca','r-uni','quem','papel','foto-arq','ics-arq','av-pessoa','pz-f','pz-busca','pz-pend','pz-arq','pl-exp-arq','pz-reuniao','reu-card','reu-fdir','reu-fcoord','bk-escopo','bk-pessoa','bk-arq','pk-campo','pk-ck','pk-rot-add','pk-at-add','mt-ck','ag-arq','ag-q','sp-arq'].includes(a)) return;
   if(a==='fechar-fundo'){ if(ev.target===el) fechar(); return; }
   if(a==='fechar') return fechar();
   if(a==='sino'){ const pop=$('#notif-pop'); pop.hidden=!pop.hidden; if(!pop.hidden) renderNotif(); return; }
@@ -8063,6 +8169,7 @@ document.addEventListener('click', (ev)=>{
   if(a==='mt-tira'){ const e = E(el.dataset.id); if(!podeChecklist(e)) return; const l = checklistDe(e).slice(); l.splice(+v,1); aplicarChecklist(e, l); render(); modalEntrega(e.id); return; }
   if(a==='nova') return modalNova(v, el.dataset.p);
   if(a==='novapasta') return modalPasta(v, el.dataset.m);
+  if(a==='sp-abrir') return modalImportarSP(v);
   if(a==='linkdoc') return modalLink(v);
   if(a==='boletim'){ UI.relEscopo=v; return ir('relatorios'); }
   if(a==='verproc') return modalVerProc(v);
@@ -8233,6 +8340,7 @@ document.addEventListener('change', (ev)=>{
   if(a==='reu-fcoord'){ REU.fCoord = ev.target.value; guardarReu(); render(); }
   if(a==='reu-card'){ mudarCardReuniao(ev.target.value); }
   if(a==='pz-reuniao'){ if(ev.target.value){ UI.reuniao = ev.target.value; if(REU.ativo){ REU.data = UI.reuniao; guardarReu(); } render(); } }
+  if(a==='sp-arq'){ const l = [...ev.target.files]; if(l.length) lerPlanilhasSP(l).catch(e=>{ console.error(e); toast('Não consegui ler essa planilha. Salve como .xlsx e tente de novo.'); }); ev.target.value=''; }
   if(a==='ag-arq' && ehAdmin()){ const l = [...ev.target.files]; if(l.length) importarAgenda(l); ev.target.value=''; }
   if(a==='adm-fpapel'){ ADM.fPapel = ev.target.value; render(); }
   if(a==='adm-unidade' && ehAdmin()){ const u = DB.usuarios.find(x=>x.id===ev.target.dataset.v), nova = U(ev.target.value);
@@ -8443,6 +8551,7 @@ document.addEventListener('submit', (ev)=>{
   if(tipo==='ag-renomear'){ renomearSetorNC(f.dataset.v, fd); return; }
   if(tipo==='pl-buckets'){ salvarBucketsPlanner(fd); return; }
   if(tipo==='pedir-login'){ salvarPedidoLogin(f, fd); return; }
+  if(tipo==='sp-importar'){ salvarImportarSP(f); return; }
   if(tipo==='contato'){ if(!guardaLGPD([fd.nome, fd.area, fd.assunto])) return;
     const pids = new FormData(f).getAll('pastas');
     const dados = {unidade_id:f.dataset.u,pasta_id:pids[0]||'',pasta_ids:pids,nome:fd.nome.trim(),area:fd.area.trim(),assunto:fd.assunto.trim(),email:fd.email.trim(),telefone:fd.telefone.trim(),agenda_id:f.dataset.ag||''};
