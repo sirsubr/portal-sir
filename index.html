@@ -3540,17 +3540,18 @@ function modalImportarSP(uid){
   modal(`<div class="modal-h"><div><div class="eyebrow">${esc(U(uid).sigla)} · Pastas e documentos</div><h2>Trazer uma pasta do SharePoint</h2>
       <p class="note">Os arquivos continuam no SharePoint. O portal guarda só o nome e o link de cada um, organizados nas mesmas pastas.</p></div>${xBtn}</div>
     <ol class="sp-passos">
-      ${passo(1, 'Abra a pasta no SharePoint', 'No navegador, entre na pasta que você quer trazer. Copie o endereço da barra do navegador e cole no campo do passo 4 (ajuda a montar os links, se precisar).')}
-      ${passo(2, 'Quer as subpastas juntas? Mostre tudo numa lista', 'Clique no nome do modo de exibição (ex.: <b>Todos os Documentos</b>, no alto à direita) → <b>Editar exibição atual</b> → em <b>Pastas</b>, marque <b>Mostrar todos os itens sem pastas</b> → <b>OK</b>. Sem permissão para isso? Pule: exporte cada subpasta separada e escolha todas as planilhas juntas no passo 4.')}
-      ${passo(3, 'Exporte para o Excel', 'Na barra de cima, clique em <b>Exportar</b> → <b>Exportar para Excel</b> (às vezes fica no <b>…</b>). Vai baixar um arquivo <b>query.iqy</b>: abra no Excel e clique em <b>Habilitar</b>. Aparece a lista com os arquivos. Salve como <b>Pasta de Trabalho do Excel (.xlsx)</b>.')}
+      ${passo(1, 'Abra a pasta no SharePoint', 'No navegador, entre na pasta que você quer trazer (ex.: Documentos › Planos de investimento). Copie o endereço da barra do navegador e cole no campo do passo 4.')}
+      ${passo(2, 'Exporte para o Excel', 'Sem nenhum arquivo marcado, procure na barra de cima <b>Exportar</b> → <b>Exportar para Excel</b>. Se não aparecer, clique nos <b>…</b> no fim da barra (a tela pode estar cortando os botões). Vai baixar um arquivo <b>query.iqy</b>: abra no <b>Excel do computador</b> e clique em <b>Habilitar</b>. Aparece a lista com os arquivos. Salve como <b>Pasta de Trabalho do Excel (.xlsx)</b>.')}
+      ${passo(3, 'Tem subpastas? Exporte cada uma', 'A exportação traz só o que está na pasta aberta. Entre em cada subpasta (ex.: Sudeste) e repita o passo 2, salvando uma planilha para cada. No passo 4 escolha <b>todas as planilhas de uma vez</b>: o portal monta as subpastas sozinho.')}
       ${passo(4, 'Escolha a planilha aqui', `<label class="field" for="sp-url">Endereço da pasta no SharePoint (opcional)<input type="url" id="sp-url" placeholder="https://….sharepoint.com/sites/…"></label>
         <label class="btn primary sp-btn" for="sp-arq">Escolher planilha(s)<input type="file" id="sp-arq" data-act="sp-arq" accept=".xlsx,.xls,.csv" multiple hidden></label>`)}
     </ol>
     <div id="sp-prev"></div>`, 'sp-modal');
 }
 async function lerPlanilhasSP(files){
-  const urlPasta = ($('#sp-url')?.value||'').trim(); let origem = '';
-  try{ origem = urlPasta ? new URL(urlPasta).origin : ''; }catch(e){}
+  const urlPasta = ($('#sp-url')?.value||'').trim(); let origem = '', pastaUrl = '';
+  try{ if(urlPasta){ const u = new URL(urlPasta); origem = u.origin; const id = u.searchParams.get('id') || u.searchParams.get('RootFolder');
+    pastaUrl = (id || (/\/Forms\//i.test(u.pathname) ? '' : decodeURIComponent(u.pathname))).replace(/^\/+|\/+$/g,''); } }catch(e){}
   const itens = []; let semLink = 0;
   const achaCol = (cab, re)=>cab.findIndex(c=>re.test(normTxt(String(c||'')).replace(/[{}]/g,'').trim()));
   for(const f of files){
@@ -3570,6 +3571,7 @@ async function lerPlanilhasSP(files){
         let caminho = iP>=0 ? String((cel(r, rg.s.c+iP)||{}).v||'').replace(/\\/g,'/').replace(/^\/+|\/+$/g,'') : '';
         let link = (cN.l && cN.l.Target) || (iL>=0 ? String((cel(r, rg.s.c+iL)||{}).v||'').trim() : '');
         if(!/^https?:\/\//i.test(link)) link = '';
+        if(!caminho && !link && pastaUrl) caminho = pastaUrl;
         if(!link && origem && caminho) link = origem + '/' + caminho.split('/').map(encodeURIComponent).join('/') + '/' + encodeURIComponent(nome);
         if(!link){ semLink++; continue; }
         if(!caminho){ try{ const p = decodeURIComponent(new URL(link).pathname).split('/'); p.pop(); caminho = p.filter(Boolean).join('/'); }catch(e){} }
@@ -6949,7 +6951,7 @@ function respostaLocal(texto){
   if(tem(/share ?point|sharepoint|one ?drive/) && tem(/(trazer|trago|traz|importa|copia|copiar|colocar|coloco|levar|subir|pasta|arquivos|links?)/)){
     const un = eu.unidade_id && U(eu.unidade_id) && podeConhecimento(eu.unidade_id) ? eu.unidade_id : '';
     return `<p>Dá para trazer uma pasta inteira do SharePoint: cada arquivo vira um link no portal, e cada subpasta vira uma pasta. Os arquivos continuam no SharePoint.</p>
-      <ol class="as-lista"><li>Abra a pasta no SharePoint, no navegador.</li><li>Para trazer as subpastas juntas: clique em <b>Todos os Documentos</b> → <b>Editar exibição atual</b> → marque <b>Mostrar todos os itens sem pastas</b> → OK.</li><li>Clique em <b>Exportar</b> → <b>Exportar para Excel</b>, abra o arquivo no Excel (<b>Habilitar</b>) e salve como <b>.xlsx</b>.</li><li>No portal, entre na sua coordenação, aba de pastas, e clique em <b>Trazer pasta do SharePoint</b>. Escolha a planilha, confira e confirme.</li></ol>
+      <ol class="as-lista"><li>Abra a pasta no SharePoint, no navegador, e copie o endereço.</li><li>Sem nada marcado, clique em <b>Exportar</b> → <b>Exportar para Excel</b> (se não aparecer, procure nos <b>…</b> da barra). Abra no Excel do computador, clique em <b>Habilitar</b> e salve como <b>.xlsx</b>.</li><li>Tem subpastas? Entre em cada uma e exporte também.</li><li>No portal, na sua coordenação, clique em <b>Trazer pasta do SharePoint</b>, cole o endereço e escolha todas as planilhas juntas.</li></ol>
       ${un?`<p><button class="as-link" data-act="sp-abrir" data-v="${un}">Abrir o passo a passo agora</button></p>`:'<p class="note">Quem pode criar pastas na coordenação vê o botão Trazer pasta do SharePoint.</p>'}`;
   }
   /* agenda: "quando será o encontro gerencial?", "o que tenho amanhã?", "minha agenda da semana" */
