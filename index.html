@@ -1686,7 +1686,7 @@ button.pk-anexo{background:none;border:0;padding:4px 0;font:12.5px var(--pk-font
 .pk-tit-ed{flex:1;font:600 17.5px var(--pk-font);border:1px solid transparent;border-radius:6px;padding:4px 8px;background:transparent}
 .pk-tit-ed:hover,.pk-tit-ed:focus{border-color:var(--line);background:var(--surface)}
 /* botões: um tamanho só no portal inteiro */
-.btn,.btn.small{height:36px;padding:0 14px;font-size:12.5px}
+.btn,.btn.small{height:auto;min-height:36px;padding:6px 14px;font-size:12.5px;max-width:100%;white-space:normal;line-height:1.25}
 .btn.lg-link,.btn.link{height:auto}
 /* nada encavalado, mesmo com zoom: os blocos não encolhem e as linhas quebram */
 .pk-esq>*,.pk-chat-l>*{flex-shrink:0}
@@ -1728,6 +1728,15 @@ button.pk-anexo{background:none;border:0;padding:4px 0;font:12.5px var(--pk-font
   .panel-h>*{min-width:0}
 }
 .pk-chat-in .mencao-pop{top:auto;bottom:100%;margin-bottom:6px}
+/* linhas de documentos e painéis: nada vaza, nada espreme; as ações descem para a linha de baixo quando falta espaço */
+.doc{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.doc>.ty{flex:0 0 78px;width:78px}
+.doc>.nm{flex:1 1 200px;min-width:0;overflow-wrap:anywhere}
+.doc>.nm small{display:block}
+.doc>.toolbar{margin-left:auto;flex-wrap:nowrap;gap:6px}
+.doc>.toolbar>*,.doc>.toolbar>.btn,.doc>.toolbar>.btn.small{width:auto;min-width:96px;height:28px;padding:0 12px;font-size:11.5px}
+.pk-ck-novo{flex-wrap:wrap}.pk-ck-novo input{min-width:0;flex:1 1 160px}
+.nd-ia .btn{text-align:left}
 </style>
 </head>
 <body>
@@ -2994,7 +3003,7 @@ function encaminhar(eid, destino){
   const de = e.unidade_id, eu = EU();
   Object.assign(e, {unidade_id:destino, diretoria_id:diretoriaDe(destino)||'', fica_aqui:'NÃO', encaminhada_de:de, encaminhada_por:eu.id, encaminhada_em:agoraStr(), ultima_mov:hojeISO(), atualizado_em:hojeISO()});
   if(e.pasta_id && P(e.pasta_id)?.unidade_id!==destino) e.pasta_id = '';
-  DB.registros.push({id:novoId('reg'), entrega_id:e.id, unidade_id:destino, diretoria_id:e.diretoria_id, data:hojeISO(), autor:eu.nome, autor_id:eu.id, tipo:'encaminhamento', texto:`Encaminhada da ${U(de).sigla} para a ${U(destino).sigla}.`});
+  DB.registros.push({id:novoId('reg'),hora:horaAgora(), entrega_id:e.id, unidade_id:destino, diretoria_id:e.diretoria_id, data:hojeISO(), autor:eu.nome, autor_id:eu.id, tipo:'encaminhamento', texto:`Encaminhada da ${U(de).sigla} para a ${U(destino).sigla}.`});
   notificar(gestoresDe(destino), 'encaminhada', e, `${eu.nome} encaminhou para a ${U(destino).sigla}: ${e.titulo}`);
   salvar(); fechar(); render(); toast(`Encaminhada para a ${U(destino).sigla}`);
 }
@@ -4953,13 +4962,13 @@ async function importarPainel(arq){
     else { e = {id:novoId('ent'), pasta_id:'', descricao:'', responsavel:'Sem responsável', percentual:dados.status==='concluida'?100:dados.status==='andamento'?40:0, prioridade_diretoria:'NÃO', impedimento:'', atualizado_em:dados.ultima_mov||dados.criado_em, ...dados}; DB.entregas.push(e); novas++; criadas.push(e.id); }
     e.planner_sync = 'sincronizado'; e.planner_sync_em = agoraStr();
     const at = String(r['ATUALIZAÇÃO (preencher na reunião)']||'').trim();
-    if(at && !DB.registros.some(x=>x.entrega_id===e.id && x.tipo==='sir' && x.texto===at)) DB.registros.push({id:novoId('reg'), entrega_id:e.id, unidade_id:e.unidade_id, data:dataReuniaoPlanilha, autor:'SIR', autor_id:idSuper(), tipo:'sir', texto:at});
+    if(at && !DB.registros.some(x=>x.entrega_id===e.id && x.tipo==='sir' && x.texto===at)) DB.registros.push({id:novoId('reg'),hora:horaAgora(), entrega_id:e.id, unidade_id:e.unidade_id, data:dataReuniaoPlanilha, autor:'SIR', autor_id:idSuper(), tipo:'sir', texto:at});
   });
   /* Histórico: uma linha por semana e demanda */
   const hist = wb.Sheets['Histórico'] ? XLSX.utils.sheet_to_json(wb.Sheets['Histórico'], {range:3, defval:'', raw:true}) : [];
   let nh = 0;
   hist.forEach(r=>{ const e = DB.entregas.find(x=>x.planner_id===String(r['ID']||'').trim()), t = String(r['Atualização da reunião']||'').trim(), d = xlData(r['Semana']);
-    if(e && t && d && !DB.registros.some(x=>x.entrega_id===e.id && x.tipo==='sir' && x.data===d)){ DB.registros.push({id:novoId('reg'), entrega_id:e.id, unidade_id:e.unidade_id, data:d, autor:'SIR', autor_id:idSuper(), tipo:'sir', texto:t}); nh++; } });
+    if(e && t && d && !DB.registros.some(x=>x.entrega_id===e.id && x.tipo==='sir' && x.data===d)){ DB.registros.push({id:novoId('reg'),hora:horaAgora(), entrega_id:e.id, unidade_id:e.unidade_id, data:d, autor:'SIR', autor_id:idSuper(), tipo:'sir', texto:t}); nh++; } });
   DB.entregas.filter(e=>e.planner_id).forEach(e=>{ e.planner_enviado = retratoPlanner(e); e.planner_sig = assinaturaPlanner(e); });
   /* Na versão final, o portal grava este pedido em "cargas" e o Apps Script (aplicarCargas_) faz o que está acima. */
   DB.cargas.push({id:novoId('cg'), tipo:'painel', arquivo:arq.name, status:'aplicada', resultado:{novas, atualizadas:atual, falas:nh}, criado_por:EU().id, criado_em:agoraStr(), aplicada_em:agoraStr()});
@@ -5268,7 +5277,7 @@ function gravarChatClaude(){
   const cardsAnexo = new Set();
   anexos.forEach(x=>{ const l = anexosDe(x.e); if(!l.some(a=>a.url===x.url) && l.length<30){ x.e.anexos = [...l, {nome:x.nome, url:x.url}]; cardsAnexo.add(x.e.id); } });
   const eu = EU(), porCard = {};
-  marcadas.forEach(x=>{ if(x.msg) DB.registros.push({id:novoId('reg'), entrega_id:x.e.id, unidade_id:x.e.unidade_id, diretoria_id:x.e.diretoria_id||'', data:x.data, hora:x.hora, autor:x.autor, autor_id:eu.id, tipo:'planner_chat', texto:x.msg}); (porCard[x.e.id] = porCard[x.e.id]||[]).push(x); });
+  marcadas.forEach(x=>{ if(x.msg) DB.registros.push({id:novoId('reg'),hora:horaAgora(), entrega_id:x.e.id, unidade_id:x.e.unidade_id, diretoria_id:x.e.diretoria_id||'', data:x.data, hora:x.hora, autor:x.autor, autor_id:eu.id, tipo:'planner_chat', texto:x.msg}); (porCard[x.e.id] = porCard[x.e.id]||[]).push(x); });
   Object.values(porCard).forEach(l=>{ const e = l[0].e, ult = l.slice().sort((a,b)=>(a.data+a.hora).localeCompare(b.data+b.hora)).pop(), atual = lerFala(e.ultimo_a_falar);
     if(!atual || ult.data >= atual.data){ e.ultimo_a_falar = `${ult.sir ? 'SIR' : ult.autor} (${ddmm(ult.data)})`; }
     e.ultima_mov = [e.ultima_mov, ult.data].filter(Boolean).sort().pop();
@@ -5557,7 +5566,7 @@ function aplicarLinhaReuniao(e, txt, st, pz, silencioso){
   if(st && st!==e.status){ partes.push(`Status: ${statusNome(st)}`); e.status = st; e.percentual = st==='concluida'?100:st==='iniciar'?0:Math.max(e.percentual||0, 10); if(st==='concluida') e.em_validacao='NÃO'; }
   if(pz && pz!==e.prazo){ partes.push(`Prazo: ${fmt(pz)}`); e.prazo = pz; }
   const texto = partes.filter(Boolean).join(' · '); if(!texto) return false;
-  DB.registros.push({id:novoId('reg'), entrega_id:e.id, unidade_id:e.unidade_id, data:UI.reuniao, autor:siglaReuniao(), autor_id:eu.id, tipo:tipoReuniao(), texto});
+  DB.registros.push({id:novoId('reg'),hora:horaAgora(), entrega_id:e.id, unidade_id:e.unidade_id, data:UI.reuniao, autor:siglaReuniao(), autor_id:eu.id, tipo:tipoReuniao(), texto});
   Object.assign(e, {ultima_mov:hojeISO(), atualizado_em:hojeISO()});
   if(ehSuper()) e.ultimo_a_falar = `SIR (${ddmm(UI.reuniao)})`;
   marcarSIR(e);
@@ -6139,6 +6148,7 @@ function edRotulos(e, semBase){
 /* Chefias de qualquer setor, para demandas multissetoriais do portal: "Renata (DMPS)" */
 const chefiasTodas = ()=>pessoasAtivas().filter(u=>['coordenador','diretora','superintendente'].includes(u.papel)).sort((a,b)=>String(U(a.unidade_id)?.sigla).localeCompare(String(U(b.unidade_id)?.sigla))||a.nome.localeCompare(b.nome,'pt'));
 const podeAnexar = (e)=>!!e && (podeGerir(e.unidade_id) || ehSuper()) && !NUVEM.verComo;
+function horaAgora(){ return new Date().toTimeString().slice(0,5); }
 const PK = {aba:'det'};
 /* comentário do portal pode ser apagado (o do Planner não): por quem escreveu, pela chefia do card ou pela superintendência */
 const podeApagarReg = (r, e)=>!NUVEM.verComo && r.tipo!=='planner_chat' && !!r.autor_id && (r.autor_id===EU().id || podeGerir(e.unidade_id) || ehSuper());
@@ -6199,7 +6209,7 @@ function modalTarefaPK(id, manterAba){
           ${ger?`<label class="anexar" for="pk-an-arq">ou anexar arquivo (até 10 MB)<input type="file" id="pk-an-arq" data-act="pk-an-arq" data-id="${e.id}" multiple></label>`:''}`:''}</div>`}
     </div>
     <aside class="pk-chat"><div class="pk-chat-h">Chat da tarefa</div>
-      <div class="pk-chat-l" id="pk-chat-l">${regs.map(r=>`<div class="pk-msg ${r.autor_id===EU().id?'minha':''} ${r.tipo==='planner_chat'?'pl':''}"><div class="pk-msg-h"><b>${esc(r.autor||'')}</b> <span>${fmt(r.data)}${r.hora?' '+esc(r.hora):''}${r.tipo==='planner_chat'?' · Planner':r.tipo==='sir'?' · SIR':''}</span>${podeApagarReg(r, e)?`<button class="pk-msg-x" data-act="reg-apagar" data-id="${r.id}" data-e="${e.id}" aria-label="Apagar este comentário" title="Apagar">×</button>`:''}</div><p>${esc(r.texto).replace(/\n/g,'<br>')}</p></div>`).join('')||'<div class="pk-chat-v"><b>Iniciar a conversa</b><span>Registre aqui o andamento: o que foi feito, o que falta, quem está com a bola.</span></div>'}</div>
+      <div class="pk-chat-l" id="pk-chat-l">${regs.map(r=>`<div class="pk-msg ${r.autor_id===EU().id?'minha':''} ${r.tipo==='planner_chat'?'pl':''}"><div class="pk-msg-h"><b>${esc(r.autor||'')}</b> <span>${fmt(r.data)}${r.hora?' às '+esc(String(r.hora).slice(0,5)):''}${r.tipo==='planner_chat'?' · Planner':r.tipo==='sir'?' · SIR':''}</span>${podeApagarReg(r, e)?`<button class="pk-msg-x" data-act="reg-apagar" data-id="${r.id}" data-e="${e.id}" aria-label="Apagar este comentário" title="Apagar">×</button>`:''}</div><p>${esc(r.texto).replace(/\n/g,'<br>')}</p></div>`).join('')||'<div class="pk-chat-v"><b>Iniciar a conversa</b><span>Registre aqui o andamento: o que foi feito, o que falta, quem está com a bola.</span></div>'}</div>
       ${podeChat?`<div class="pk-chat-in"><div class="pz-voz men-wrap"><div class="mencao-pop" id="men-pk-chat-t" hidden></div><textarea id="pk-chat-t" data-mencao rows="2" placeholder="Digite uma mensagem · @ para marcar alguém" aria-label="Mensagem"></textarea><button type="button" class="mic mic-mini" data-act="mic" data-alvo="pk-chat-t" aria-label="Falar">${MIC_SVG}<span class="sr-only">Falar</span></button></div><button class="btn small primary" data-act="pk-chat-env" data-id="${e.id}">Enviar</button></div>`:''}
     </aside></div>
   </div>`, 'pk-modal pk-modal2');
@@ -6275,7 +6285,7 @@ function gravarChat(){
   const marcadas = [...document.querySelectorAll('.cc-tab [data-cc]')].filter(c=>c.checked).map(c=>CHATCOLA.lista[+c.dataset.cc]);
   if(!marcadas.length){ toast('Marque pelo menos uma fala.'); return; }
   const eu = EU(), sup = DB.usuarios.filter(u=>u.papel==='superintendente').map(u=>normTxt(u.nome_completo||u.nome));
-  marcadas.forEach(m=>DB.registros.push({id:novoId('reg'), entrega_id:e.id, unidade_id:e.unidade_id, diretoria_id:e.diretoria_id||'', data:m.data, hora:m.hora, autor:m.quem, autor_id:eu.id, tipo:'planner_chat', texto:m.texto}));
+  marcadas.forEach(m=>DB.registros.push({id:novoId('reg'),hora:horaAgora(), entrega_id:e.id, unidade_id:e.unidade_id, diretoria_id:e.diretoria_id||'', data:m.data, hora:m.hora, autor:m.quem, autor_id:eu.id, tipo:'planner_chat', texto:m.texto}));
   const ult = marcadas.slice().sort((a,b)=>(a.data+a.hora).localeCompare(b.data+b.hora)).pop();
   const ehSIR = sup.includes(normTxt(ult.quem));
   e.ultimo_a_falar = `${ehSIR ? 'SIR' : ult.quem} (${ddmm(ult.data)})`; e.ultima_mov = [e.ultima_mov, ult.data].filter(Boolean).sort().pop();
@@ -7816,7 +7826,7 @@ function aplicarChecklist(e, l, txtReg){
   const pc = pctChecklist(e);
   if(pc!==null && e.status!=='concluida'){ e.percentual = pc; if(pc>0 && e.status==='iniciar') e.status = 'andamento'; }
   e.atualizado_em = hojeISO(); e.ultima_mov = hojeISO();
-  if(txtReg) DB.registros.push({id:novoId('reg'), entrega_id:e.id, unidade_id:e.unidade_id, diretoria_id:e.diretoria_id||diretoriaDe(e.unidade_id)||'', data:hojeISO(), autor:EU().nome, autor_id:EU().id, tipo:'check', texto:txtReg});
+  if(txtReg) DB.registros.push({id:novoId('reg'),hora:horaAgora(), entrega_id:e.id, unidade_id:e.unidade_id, diretoria_id:e.diretoria_id||diretoriaDe(e.unidade_id)||'', data:hojeISO(), autor:EU().nome, autor_id:EU().id, tipo:'check', texto:txtReg});
   marcarLido([e.id]); salvar();
 }
 const podeChecklist = (e)=>!e.planner_id && (podeEditarEntrega(e) || podeGerir(e.unidade_id));
@@ -8508,7 +8518,7 @@ document.addEventListener('click', (ev)=>{
     if(VOZ.ativo && VOZ.alvo==='pk-chat-t') pararVoz();
     const men = mencionados(t).filter(x=>x!==EU().id);
     if(ehSuper()) aplicarLinhaReuniao(e, t, '', '');
-    else if(podeRegistrarPauta(e) || podeEditarEntrega(e)){ const eu = EU(); DB.registros.push({id:novoId('reg'),entrega_id:e.id,unidade_id:e.unidade_id,data:hojeISO(),hora:new Date().toTimeString().slice(0,5),autor:eu.nome,autor_id:eu.id,tipo:'andamento',texto:corta(t,2000)}); notificar(coordsDe(e.unidade_id).filter(x=>x!==eu.id && !men.includes(x)),'comentario',e,`${eu.nome} escreveu em "${e.titulo}"`); }
+    else if(podeRegistrarPauta(e) || podeEditarEntrega(e)){ const eu = EU(); DB.registros.push({id:novoId('reg'),hora:horaAgora(),entrega_id:e.id,unidade_id:e.unidade_id,data:hojeISO(),hora:new Date().toTimeString().slice(0,5),autor:eu.nome,autor_id:eu.id,tipo:'andamento',texto:corta(t,2000)}); notificar(coordsDe(e.unidade_id).filter(x=>x!==eu.id && !men.includes(x)),'comentario',e,`${eu.nome} escreveu em "${e.titulo}"`); }
     else return;
     if(men.length) notificar(men,'mencao',e,`${EU().nome} mencionou você em "${e.titulo}"`);
     salvar(); render(); modalTarefaPK(e.id, true); return; }
@@ -8699,7 +8709,7 @@ document.addEventListener('submit', (ev)=>{
     let novos = [];
     if(podeAtribuir(e) && f.querySelector('input[name=atrib]')){ const antes = atribuidosDe(e.id), ok = new Set([...pessoasAtrib(e.unidade_id).map(u=>u.id), ...antes]); novos = definirAtribuicoes(e, new FormData(f).getAll('atrib').filter(i=>ok.has(i))); if(novos.length || antes.length!==atribuidosDe(e.id).length) mud.push(`responsáveis: ${e.responsavel}`); }
     const reg = (fd.reg||'').trim(), texto = [reg, mud.length?`(${mud.join(', ')})`:''].filter(Boolean).join(' ');
-    if(texto) DB.registros.push({id:novoId('reg'),entrega_id:e.id,unidade_id:e.unidade_id,data:hoje,autor:eu.nome,autor_id:eu.id,tipo:'andamento',texto});
+    if(texto) DB.registros.push({id:novoId('reg'),hora:horaAgora(),entrega_id:e.id,unidade_id:e.unidade_id,data:hoje,autor:eu.nome,autor_id:eu.id,tipo:'andamento',texto});
     const men = mencionados(reg);
     notificar(novos.filter(x=>!ehApoio(x,e)),'atribuicao',e,`${eu.nome} atribuiu a você "${e.titulo}"`);
     notificar(novos.filter(x=>ehApoio(x,e)),'atribuicao',e,`${eu.nome} chamou você como apoio em "${e.titulo}" (${U(e.unidade_id).sigla})`);
@@ -8711,7 +8721,7 @@ document.addEventListener('submit', (ev)=>{
     if(!guardaLGPD([fd.com])) return;
     const e = E(f.dataset.id), eu = EU(), t = fd.com.trim();
     if(!podeComentarEm(e)){ toast('Só quem está nesta tarefa e a chefia comentam aqui.'); return; }
-    DB.registros.push({id:novoId('reg'),entrega_id:e.id,unidade_id:e.unidade_id,data:hoje,autor:eu.nome,autor_id:eu.id,tipo:'comentario',texto:t});
+    DB.registros.push({id:novoId('reg'),hora:horaAgora(),entrega_id:e.id,unidade_id:e.unidade_id,data:hoje,autor:eu.nome,autor_id:eu.id,tipo:'comentario',texto:t});
     const men = mencionados(t);
     notificar(men,'mencao',e,`${eu.nome} mencionou você em "${e.titulo}"`);
     notificar(interessados(e).filter(x=>!men.includes(x)),'comentario',e,`${eu.nome} comentou em "${e.titulo}"`);
@@ -8736,7 +8746,7 @@ document.addEventListener('submit', (ev)=>{
       arqs.forEach(arq=>{ const d = {id:novoId('doc'),pasta_id:pa.id,nome:arq.name.replace(/\.[^.]+$/,''),tipo:'Documento',url:'',armazenamento:'anexo',arquivo_nome:arq.name,arquivo_tamanho:arq.size,atualizado_em:hoje,atualizado_por:eu.id,entrega_id:e.id};
         DB.documentos.push(d); e.anexos.push({nome:arq.name, doc_id:d.id}); subir.push([d, arq]); });
     }
-    DB.registros.push({id:novoId('reg'),entrega_id:e.id,unidade_id:e.unidade_id,data:hoje,autor:eu.nome,autor_id:eu.id,tipo:'andamento',texto:`Demanda criada no portal (${ORIGEM_NOVA[e.origem]||'interna'})${atr.length?' e atribuída a '+e.responsavel:''}.`});
+    DB.registros.push({id:novoId('reg'),hora:horaAgora(),entrega_id:e.id,unidade_id:e.unidade_id,data:hoje,autor:eu.nome,autor_id:eu.id,tipo:'andamento',texto:`Demanda criada no portal (${ORIGEM_NOVA[e.origem]||'interna'})${atr.length?' e atribuída a '+e.responsavel:''}.`});
     notificar(atr,'atribuicao',e,`${eu.nome} atribuiu a você "${e.titulo}"`);
     notificar(coordsDe(e.unidade_id).filter(x=>!atr.includes(x) && x!==eu.id),'criacao',e,`${eu.nome} criou "${e.titulo}" na ${U(e.unidade_id).sigla}`);
     salvar(); fechar(); if(!UI.pasta) UI.tab='esteira'; render(); toast('Demanda criada'+(atr.length?' e pessoas avisadas':''));
@@ -8756,7 +8766,7 @@ document.addEventListener('submit', (ev)=>{
       responsavel:'',prioridade:fd.prioridade,status:'iniciar',prazo:fd.prazo,percentual:0,prioridade_diretoria:fd.pd?'SIM':'NÃO',impedimento:'',criado_em:hoje,atualizado_em:hoje};
     DB.entregas.push(e);
     const atr = fd.pessoa ? [fd.pessoa] : []; definirAtribuicoes(e, atr);
-    DB.registros.push({id:novoId('reg'),entrega_id:e.id,unidade_id:e.unidade_id,data:hoje,autor:eu.nome,autor_id:eu.id,tipo:'comentario',texto:`Criada a partir de ${origem==='planner'?'um card do Planner do subsecretário':origem==='whatsapp'?'uma mensagem de WhatsApp':'uma demanda externa'}${atr.length?' e atribuída a @'+nomeU(atr[0]):''}.`});
+    DB.registros.push({id:novoId('reg'),hora:horaAgora(),entrega_id:e.id,unidade_id:e.unidade_id,data:hoje,autor:eu.nome,autor_id:eu.id,tipo:'comentario',texto:`Criada a partir de ${origem==='planner'?'um card do Planner do subsecretário':origem==='whatsapp'?'uma mensagem de WhatsApp':'uma demanda externa'}${atr.length?' e atribuída a @'+nomeU(atr[0]):''}.`});
     notificar(atr,'atribuicao',e,`${eu.nome} atribuiu a você "${e.titulo}"`);
     notificar(coordsDe(e.unidade_id).filter(x=>!atr.includes(x)),'criacao',e,`${eu.nome} criou "${e.titulo}" na ${U(e.unidade_id).sigla}`);
     if(PL.entrada){ const x = DB.entrada_planner.find(i=>i.id===PL.entrada); if(x){ Object.assign(x, {status:'convertida', entrega_id:e.id, tratado_em:agoraStr(), tratado_por:eu.id}); e.planner_id = x.planner_id || x.id.replace(/^pl-/,''); e.planner_sync = 'sincronizado'; e.planner_sync_em = agoraStr(); e.planner_enviado = retratoPlanner(e); e.planner_sig = assinaturaPlanner(e); e.criado_em = e.criado_em || hojeISO(); if(x.link) e.ref_externa = (e.ref_externa+' · '+x.link).trim(); } PL.entrada = null; }
