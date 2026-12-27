@@ -1834,7 +1834,8 @@ async function iniciarNuvem(){
     if(!user){ NUVEM.uid = null; telaLogin('entrar'); return; }
     NUVEM.uid = user.uid;
     let eu = null;
-    try{ const d = await NUVEM.fs.collection('usuarios').doc(user.uid).get(); if(d.exists) eu = {id:d.id, ...d.data()}; }catch(e){ eu = null; }
+    try{ const d = await NUVEM.fs.collection('usuarios').doc(user.uid).get(); if(d.exists) eu = {id:d.id, ...d.data()}; }catch(e){ console.warn('Cadastro não lido', e.code||e);
+      if(e.code!=='permission-denied'){ telaLogin('erro', 'O portal está sem resposta do banco agora. O seu acesso continua valendo. Tente de novo mais tarde.'); return; } }
     if(!eu || !ativoU(eu)){
       let sol = null; try{ const s = await NUVEM.fs.collection('solicitacoes').doc(user.uid).get(); if(s.exists) sol = s.data(); }catch(e){}
       telaLogin('espera', '', {eu, sol, email:user.email}); return;
@@ -1904,7 +1905,7 @@ function ouvir(c, ref, chave){
     /* coleções só de leitura (ex.: envios_whatsapp) não estão em COLS_NUVEM: sem isto o primeiro documento travava a abertura */
     if(!NUVEM.snap[c]) NUVEM.snap[c] = new Map();
     const mm = new Map();
-    if(typeof snap.forEach==='function') snap.forEach(d=>{ const x = d.data(); if(c==='entregas' && x.descartada==='SIM') return; mm.set(d.id, {id:d.id, ...x}); });
+    if(typeof snap.forEach==='function') snap.forEach(d=>{ const x = d.data(); if(c==='entregas' && x.descartada==='SIM') return; if(/[<>"'`]/.test(d.id)) return; mm.set(d.id, {id:d.id, ...x}); });
     else if(snap.exists && !(c==='entregas' && snap.data().descartada==='SIM')) mm.set(snap.id, {id:snap.id, ...snap.data()});
     const velho = NUVEM.mapas[chave] || new Map();
     NUVEM.mapas[chave] = mm; mm.forEach((d,id)=>{ if(!(NUVEM.pend[c]||new Set()).has(id)) NUVEM.snap[c].set(id, JSON.stringify(d)); });
@@ -1972,6 +1973,8 @@ async function enviarMudancas(){ if(NUVEM.verComo) return;
     for(const id of [...ant.keys()]){
       if(atual.has(id)) continue;
       ant.delete(id);
+      /* saiu do meu alcance (tiraram a pessoa do card): sair da tela NÃO é apagar do banco (ERR-01) */
+      if(!Object.entries(NUVEM.mapas).some(([k,m])=>k.split('|')[0]===c && m.has(id))) continue;
       ops.push(()=>NUVEM.fs.collection(c).doc(id).delete().catch(e=>{ console.warn('Não apagou', c+'/'+id, e.code||e); throw e; }));
     }
     if(ops.length) await rodar(ops);
@@ -1985,6 +1988,9 @@ async function sairPortal(){
   fechar(); telaLogin('entrar');
 }
 
+/* publicaram uma versão nova com a aba aberta: avisa para atualizar (compara a marca do arquivo no servidor) */
+const VERSAO = {marca:'', async ver(){ if(!NUVEM.on || !/^https:/.test(location.protocol)) return; try{ const r = await fetch(location.pathname, {method:'HEAD', cache:'no-store'}), m = r.ok ? (r.headers.get('etag') || r.headers.get('last-modified') || '') : ''; if(!m) return; if(!VERSAO.marca){ VERSAO.marca = m; return; } if(m!==VERSAO.marca && !$('#faixa-versao')){ const f = document.createElement('button'); f.id = 'faixa-versao'; f.type = 'button'; f.textContent = 'Há uma versão nova do portal. Clique para atualizar.'; f.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:14px;z-index:240;background:#0b4a5c;color:#fff;border:0;border-radius:8px;padding:10px 16px;font:600 13px inherit;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.25)'; f.onclick = ()=>location.reload(); document.body.appendChild(f); } }catch(e){} }};
+setTimeout(VERSAO.ver, 5000); setInterval(VERSAO.ver, 30*60e3); document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible' && Date.now()-(VERSAO.t||0) > 10*60e3){ VERSAO.t = Date.now(); VERSAO.ver(); } });
 /* ---------- Tela de login ---------- */
 const SUPORTE = ()=>CONFIG.suporte || {};
 function estruturaPedido(){ /* antes do login a estrutura não é lida do banco: usa a lista do próprio portal */
@@ -2568,7 +2574,7 @@ const SCHEMA = {
 /* ---------- Armazenamento (trocar aqui na versão final) ---------- */
 const Store = {
   carregar(){ try{ return JSON.parse(localStorage.getItem(CONFIG.chave)); }catch(e){ return null; } },
-  gravar(db){ try{ localStorage.setItem(CONFIG.chave, JSON.stringify(db)); }catch(e){} }
+  gravar(db){ if(NUVEM.on) return; try{ localStorage.setItem(CONFIG.chave, JSON.stringify(db)); }catch(e){} }
 };
 
 /* ---------- Datas ---------- */
@@ -2643,6 +2649,7 @@ const EXEMPLOS = ['pastas','documentos','entregas','registros','procedimentos','
 function semExemplos(db){ EXEMPLOS.forEach(k=>{ db[k] = []; });
   /* como no portal no ar: só existe a conta de administração; as outras nascem em "Acessos de quem já está nas equipes" */
   db.usuarios = (db.usuarios||[]).filter(u=>u.papel==='admin'); db.sem_exemplos = 3; return db; }
+if(NUVEM.on){ try{ localStorage.removeItem(CONFIG.chave); }catch(e){} }  /* limpa a cópia que ficava no computador (USO-04) */
 let DB = NUVEM.on ? {} : (Store.carregar() || (COM_EXEMPLOS ? seed() : semExemplos(seed())));
 Object.keys(SCHEMA).forEach(t=>{ DB[t] = DB[t] || []; });
 if(!NUVEM.on && !COM_EXEMPLOS && DB.sem_exemplos!==3){ DB.unidades = seed().unidades; semExemplos(DB); Store.gravar(DB); }
@@ -4586,12 +4593,13 @@ const retidoPlanner = (e)=>sim(e.planner_reter);
 const retidosPlanner = ()=>entregasDe(raizVisivel()).filter(e=>retidoPlanner(e) && ligadaPlanner(e));
 function liberarPlanner(e, aMao){
   e.planner_reter = 'NÃO';
-  if(aMao){ e.planner_enviado = retratoPlanner(e); e.planner_sig = assinaturaPlanner(e); e.planner_sync = 'lançado à mão'; e.planner_sync_em = agoraStr(); }
+  if(aMao){ e.planner_sir = 'NÃO'; e.planner_enviado = retratoPlanner(e); e.planner_sig = assinaturaPlanner(e); e.planner_sync = 'lançado à mão'; e.planner_sync_em = agoraStr(); }
 }
 /* Chamado a cada salvar(): só entra na fila o que mudou de verdade */
 /* Só a superintendência atualiza o Planner: o resto do portal é alimentado por ele.
    Um card vai para a fila quando a SIR registrou algo nele (planner_sir) e não está retido para revisão. */
 function verificarPlanner(){
+  if(saidaManual()) return;  /* saída manual: não há fila, não mexe nos cards (ERR-03, ERR-18) */
   DB.entregas.filter(e=>ligadaPlanner(e) && !retidoPlanner(e)).forEach(e=>{
     const sig = assinaturaPlanner(e);
     if(e.planner_sig === undefined){ e.planner_sig = sig; return; }
@@ -7606,7 +7614,7 @@ function denormalizar(){
   DB.documentos.forEach(d=>{ const pa = P(d.pasta_id); d.unidade_id = pa?.unidade_id || d.unidade_id || ''; d.unidade_sigla = U(d.unidade_id)?.sigla || ''; d.pasta_nome = pa?.nome || ''; });
   DB.etapas.forEach(x=>{ x.unidade_id = DB.procedimentos.find(p=>p.id===x.procedimento_id)?.unidade_id || x.unidade_id || ''; });
   [DB.registros, DB.atribuicoes, DB.documentos, DB.etapas, NUVEM.on ? [] : DB.usuarios, DB.reunioes].forEach(t=>t.forEach(x=>{ x.diretoria_id = dOf(x.unidade_id); }));
-  DB.backups.forEach(b=>{ b.diretoria_id = dOf(b.escopo_id); });
+  if(!NUVEM.on) DB.backups.forEach(b=>{ b.diretoria_id = dOf(b.escopo_id); });
 }
 
 /* ---------- Fotos e iniciais ---------- */
@@ -7737,7 +7745,7 @@ let TEMA = null; try{ TEMA = localStorage.getItem(CONFIG.chave.replace(/-v\d+$/,
 
 /* ---------- Topo: quem está usando + notificações ---------- */
 const SINO = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>';
-const minhasNotif = ()=>DB.notificacoes.filter(n=>n.usuario_id===EU().id).sort((a,b)=>b.data_hora.localeCompare(a.data_hora));
+const minhasNotif = ()=>DB.notificacoes.filter(n=>n.usuario_id===EU().id).sort((a,b)=>String(b.data_hora||'').localeCompare(String(a.data_hora||'')));
 function renderTopo(){
   const qw = $('#quem-wrap'), dm = $('.demo'), real = NUVEM.on || !!CONFIG.producao; if(qw) qw.hidden = real; if(dm) dm.hidden = real;
   const sel = $('#quem');
@@ -7757,7 +7765,7 @@ function renderNotif(){
   const l = minhasNotif().slice(0,30), pop = $('#notif-pop');
   pop.innerHTML = `<div class="notif-h"><b>Notificações</b>${l.some(x=>x.lida!=='SIM')?'<button class="mini" data-act="notif-todas">Marcar todas como lidas</button>':''}</div>
     ${l.length ? l.map(x=>`<button class="notif-item ${x.lida!=='SIM'?'nova':''}" data-act="notif-abrir" data-v="${x.id}">
-      <span class="nt">${avatar(DB.usuarios.find(y=>y.id===x.autor_id), 18)} ${TIPO_NOT[x.tipo]||'Aviso'}</span><span class="tx">${esc(x.texto)}</span><small>${fmt(x.data_hora.slice(0,10))} ${x.data_hora.slice(11)}</small></button>`).join('')
+      <span class="nt">${avatar(DB.usuarios.find(y=>y.id===x.autor_id), 18)} ${TIPO_NOT[x.tipo]||'Aviso'}</span><span class="tx">${esc(x.texto)}</span><small>${fmt(x.data_hora.slice(0,10))} ${esc(String(x.data_hora).slice(11))}</small></button>`).join('')
       : '<p class="note" style="padding:12px 14px">Nenhuma notificação.</p>'}`;
 }
 
@@ -8517,7 +8525,7 @@ document.addEventListener('click', (ev)=>{
   if(a==='pk-chat-env'){ const e = E(el.dataset.id); if(!e) return; const t = ($('#pk-chat-t')?.value||'').trim(); if(!t) return toast('Escreva a mensagem.'); if(!guardaLGPD([t])) return;
     if(VOZ.ativo && VOZ.alvo==='pk-chat-t') pararVoz();
     const men = mencionados(t).filter(x=>x!==EU().id);
-    if(ehSuper()) aplicarLinhaReuniao(e, t, '', '');
+    if(ehSuper()){ const reu = UI.reuniao; if(!REU.ativo) UI.reuniao = hojeISO(); try{ aplicarLinhaReuniao(e, t, '', ''); } finally{ UI.reuniao = reu; } }
     else if(podeRegistrarPauta(e) || podeEditarEntrega(e)){ const eu = EU(); DB.registros.push({id:novoId('reg'),hora:horaAgora(),entrega_id:e.id,unidade_id:e.unidade_id,data:hojeISO(),hora:new Date().toTimeString().slice(0,5),autor:eu.nome,autor_id:eu.id,tipo:'andamento',texto:corta(t,2000)}); notificar(coordsDe(e.unidade_id).filter(x=>x!==eu.id && !men.includes(x)),'comentario',e,`${eu.nome} escreveu em "${e.titulo}"`); }
     else return;
     if(men.length) notificar(men,'mencao',e,`${EU().nome} mencionou você em "${e.titulo}"`);
@@ -8592,6 +8600,7 @@ document.addEventListener('click', (ev)=>{
       modal(`<div class="modal-h"><h2>Resumo para WhatsApp</h2>${xBtn}</div><label class="field" for="w-txt">Selecione e copie<textarea id="w-txt" style="min-height:260px">${esc(t)}</textarea></label>`);
     }); return; }
   /* o confirm() do navegador é bloqueado dentro do artefato: a confirmação é uma janela do próprio portal */
+  if((a==='reset' || a==='reset-sim') && NUVEM.on) return;
   if(a==='reset' && !COM_EXEMPLOS){ modal(`<div class="modal-h"><div><div class="eyebrow">Protótipo</div><h2>Apagar tudo e recomeçar?</h2></div>${xBtn}</div>
     <p>Saem os acessos criados, os cards trazidos do Planner, as mensagens do chat e o que foi registrado. Ficam a estrutura, a agenda da SUBR e a conta de administração.</p>
     <div class="actions"><button class="btn" data-act="fechar">Cancelar</button><button class="btn primary" data-act="reset-sim">Apagar tudo</button></div>`); return; }
