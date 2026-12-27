@@ -2427,7 +2427,7 @@ const MAN = {perfil:''};
 const secM = (t, html)=>`<section class="priv-sec"><h2>${t}</h2><div class="prose">${html}</div></section>`;
 const passos = (l)=>`<ol>${l.map(x=>`<li>${x}</li>`).join('')}</ol>`;
 const itens = (l)=>`<ul>${l.map(x=>`<li>${x}</li>`).join('')}</ul>`;
-function suporteTxt(){ const sup = SUPORTE(); return sup.email ? `escreva para <a href="mailto:${esc(sup.email)}">${esc(sup.email)}</a> ou <a href="https://teams.microsoft.com/l/chat/0/0?users=${encodeURIComponent(sup.email)}" target="_blank" rel="noopener">chame no Teams</a>` : 'use <b>Ajuda e suporte</b>, na tela de entrada'; }
+function suporteTxt(){ const sup = SUPORTE(); return sup.email ? `escreva para <a href="mailto:${esc(sup.email)}">${esc(sup.email)}</a> ou <a href="https://teams.microsoft.com/l/chat/0/0?users=${encodeURIComponent(sup.teams||sup.email)}" target="_blank" rel="noopener">chame no Teams</a>` : 'use <b>Ajuda e suporte</b>, na tela de entrada'; }
 function manualPublico(){
   return `<div class="head"><div><div class="eyebrow">Manual</div><h1>Portal SIR: como começar</h1><p>O básico para entrar pela primeira vez. Depois de entrar, o portal mostra um manual completo para o seu perfil.</p></div></div>
   <div class="panel priv-doc man-doc">
@@ -2450,7 +2450,7 @@ const MC = {
   contatos: ()=>secM('Contatos da SUBR', itens(['A agenda de toda a SUBR: o nível central por setor, com a chefia em destaque, e as 28 regionais, com o dirigente e as coordenações.', 'Mudou de telefone ou de ramal? Clique em <b>Atualizar o meu contato</b> (ou em <b>Meu perfil</b>). Nome, setor e e-mail ficam com a chefia ou a administração, que editam e incluem pessoas direto na agenda, sem planilha.', 'Busque por nome, setor, regional ou ramal (atalho: tecla <b>/</b>).', 'Em cada contato: copiar o e-mail, <b>chamar no Teams</b> ou escrever e-mail.', 'Viu algo errado? Avise o suporte.'])),
   assist: ()=>secM('Assistente', itens(['O botão <b>Assistente</b>, no canto, responde com o que você pode ver no portal: o que está com você, o que vence, o que está atrasado, <b>como está</b> uma entrega, <b>quem procurar</b> para um assunto e <b>como fazemos</b> uma atividade.', 'Os atalhos mudam com o seu perfil e com o que você mais usa. Isso fica só no seu navegador; <b>Apagar o que aprendi</b> zera tudo.', 'O que ele sabe responder sozinho não sai do portal. Se a SES ligar o serviço de IA, a pergunta que ele não souber vai para a IA, só com os dados ligados a ela, e a resposta vem marcada como <b>Respondido com IA</b>: confira antes de usar.', '<b>Nunca</b> digite dados de pacientes, CPF ou Cartão SUS.'])),
   lgpd: ()=>secM('Cuidados (LGPD)', itens(['Só informação de trabalho. Nada de dados de saúde de pessoas.', 'Comentários vindos do Planner podem ter dados sensíveis: eles ficam no portal, mas não vão para o assistente.', 'Não compartilhe a senha e saia em computador de uso comum.'])),
-  ajuda: ()=>secM('Ajuda', `<p>Dúvida, erro ou ajuste de acesso: ${suporteTxt()}.</p>`)
+  ajuda: ()=>secM('Ajuda', `<p>Dúvida, erro ou ajuste de acesso: clique em <b>Suporte</b>, no fim do menu. Escreva o que aconteceu e o Teams abre com a mensagem pronta para você enviar.</p>`)
 };
 const MANUAIS = {
   superintendente: {titulo:'Superintendência', resumo:'Para acompanhar as diretorias, conduzir a reunião no Planner da SIR e responder ao Planner do subsecretário.', corpo:()=>[
@@ -2887,10 +2887,11 @@ function renderSide(r){
       <a href="#backup" ${r.view==='backup'?'aria-current="page"':''}><span class="dot" style="background:var(--muted)"></span>Backup e passagem</a>
 
       <a href="#manual" ${r.view==='manual'?'aria-current="page"':''}><span class="dot" style="background:var(--muted)"></span>Manual do portal</a>
+      <a href="#suporte" data-act="suporte"><span class="dot" style="background:var(--accent)"></span>Suporte</a>
     </nav>
     <div class="side-foot">Situação em ${fmt(hojeISO())}</div>
     <div class="side-arrasta" data-act="side-arrasta" role="separator" aria-orientation="vertical" aria-label="Arraste para mudar a largura do menu. Duplo clique encolhe ou abre." title="Arraste para mudar a largura · duplo clique encolhe"></div>`;
-  const CURTO = {'#manual':'Manual', '#meu-dia':'Dia', '#pauta':'Planner', ['#'+raiz.id]:'Geral', '#apoio':(EU().papel==='equipe'?'Demandas':'Apoio'), '#guia':'Guia', '#relatorios':'Relat.', '#privacidade':'LGPD'};
+  const CURTO = {'#manual':'Manual', '#suporte':'Suporte', '#meu-dia':'Dia', '#pauta':'Planner', ['#'+raiz.id]:'Geral', '#apoio':(EU().papel==='equipe'?'Demandas':'Apoio'), '#guia':'Guia', '#relatorios':'Relat.', '#privacidade':'LGPD'};
   $('#side').querySelectorAll('.nav a').forEach(a=>{ const h = a.getAttribute('href'), txt = [...a.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent).join('').trim();
     a.dataset.curto = CURTO[h] || txt.slice(0,6); a.title = txt; });
   const trilha = (r.view==='unidade' ? caminho(r.id) : [rv]).filter(u=>podeVer(u.id));
@@ -7448,6 +7449,24 @@ function checarSensivel(texto){
   if(TERMOS_SAUDE.test(t)) return {bloquear:false, msg:'Atenção: não registre dados de saúde de pessoas (pacientes, diagnósticos). Se for só o tema do trabalho, tudo bem.'};
   return null;
 }
+/* ---------- Suporte dentro do portal ----------
+   A pessoa escreve o que aconteceu; o Teams (ou o e-mail) abre com o texto pronto, com a tela, o perfil e o horário.
+   Quem envia é a própria pessoa. Não grava nada no banco. */
+function modalSuporte(){
+  const sup = SUPORTE(), eu = EU(), tela = ($('#crumb')?.innerText||'').replace(/\s+/g,' ').trim() || 'Início';
+  const onde = `Tela: ${tela} · Perfil: ${PAPEL[eu.papel]||''} ${U(eu.unidade_id)?.sigla||''}`.trim(), para = sup.teams || sup.email;
+  modal(`<div class="modal-h"><div><div class="eyebrow">Portal SIR</div><h2>Suporte</h2></div>${xBtn}</div>
+    <label class="field" for="sup-txt">O que aconteceu ou o que você precisa?<textarea id="sup-txt" maxlength="1200" data-onde="${esc(onde)}" style="min-height:120px" placeholder="Ex.: cliquei em Encaminhar e o card voltou"></textarea></label>
+    <p class="note">Vai junto: ${esc(onde)}. Não escreva dados de pacientes.</p>
+    ${para?`<div class="actions"><button type="button" class="btn" data-act="sup-enviar" data-v="email">Mandar por e-mail</button><button type="button" class="btn primary" data-act="sup-enviar" data-v="teams">Chamar no Teams</button></div>
+    <p class="note">Abre a conversa com o texto pronto. É só conferir e enviar.</p>`:'<p class="note">O contato do suporte ainda não foi configurado.</p>'}`);
+}
+function enviarSuporte(por){
+  const c = $('#sup-txt'), t = (c?.value||'').trim(), sup = SUPORTE(); if(!c) return; if(t && !guardaLGPD([t])) return;
+  const n = new Date(), msg = `Portal SIR, suporte\n${t ? t+'\n' : ''}${c.dataset.onde} · ${fmt(iso(n))} às ${String(n.getHours()).padStart(2,'0')}:${String(n.getMinutes()).padStart(2,'0')}`, para = sup.teams || sup.email;
+  const url = por==='teams' ? `https://teams.microsoft.com/l/chat/0/0?users=${encodeURIComponent(para)}&message=${encodeURIComponent(msg)}` : `mailto:${encodeURIComponent(para).replace('%40','@')}?subject=${encodeURIComponent('Portal SIR · suporte')}&body=${encodeURIComponent(msg)}`;
+  const a = document.createElement('a'); a.href = url; if(por==='teams'){ a.target = '_blank'; a.rel = 'noopener'; } document.body.appendChild(a); a.click(); a.remove();
+}
 function guardaLGPD(textos){
   for(const t of textos){ const r = checarSensivel(t); if(r){ toast(r.msg); if(r.bloquear) return false; } }
   return true;
@@ -8292,6 +8311,8 @@ document.addEventListener('click', (ev)=>{
   if(a==='side-arrasta') return;
   if(a==='tema'){ const escuro = TEMA ? TEMA==='dark' : matchMedia('(prefers-color-scheme: dark)').matches; TEMA = escuro ? 'light' : 'dark'; try{ localStorage.setItem(CONFIG.chave.replace(/-v\d+$/,'')+'-tema', TEMA); }catch(e){} aplicarTema(TEMA); return; }
   if(a==='meu-perfil') return modalPerfil(EU().id);
+  if(a==='suporte'){ ev.preventDefault(); return modalSuporte(); }
+  if(a==='sup-enviar') return enviarSuporte(v);
   if(a==='compromisso-novo') return modalCompromisso();
   if(a==='compromisso') return modalCompromisso(v);
   if(a==='compromisso-apagar'){ const i = DB.compromissos.findIndex(x=>x.id===v && x.usuario_id===EU().id); if(i>=0){ DB.compromissos.splice(i,1); salvar(); fechar(); render(); toast('Compromisso apagado'); } return; }
