@@ -7334,8 +7334,30 @@ function respostaLocal(texto){
     if(ach.length){ const e = ach[0], r = ultimoRegistro(e);
       return `<p><b>${esc(e.titulo)}</b></p><ul class="as-lista">${itemEnt(e).replace(/^<li>[\s\S]*?<\/button>/,'<li>')}</ul><p>Andamento: <b class="num">${e.percentual||0}%</b>${e.em_validacao&&sim(e.em_validacao)?' · em validação':''}.</p>${r?`<p class="note">Último registro (${esc(fmt(r.data))}, ${esc(r.autor||'')}): ${esc(String(r.texto||'').slice(0,240))}</p>`:''}<p><button class="mini" data-act="abrir" data-id="${e.id}">Abrir a entrega</button></p>${ach.length>1?`<p class="note">Também achei: ${ach.slice(1,4).map(x=>`<button class="as-link" data-act="abrir" data-id="${x.id}">${esc(x.titulo)}</button>`).join(' · ')}</p>`:''}`; }
   }
+  const nome1 = String(eu.nome||'').split(' ')[0];
+  /* procura um card pelo assunto: "onde está o card do cosems?", "tem demanda do rio doce?", "cadê a tarefa da oficina?" */
+  { const pedeCard = tem(/\b(card|cards|cartao|demanda|demandas|entrega|entregas|tarefa|tarefas|atividade|atividades|pendencia)\b/),
+      ondeEsta = tem(/^(onde|aonde|cade|kd|e o|e a)\b.*\b(esta|estao|fica|ficam|ta|tao|foi|parou|anda)\b|^(cade|kd)\b|^(tem|existe|ha) (algum|alguma|um|uma)?\s*(card|demanda|tarefa|entrega|atividade)/),
+      comoFaz = tem(/^(como|onde|aonde|da pra|da para|tem como|posso|consigo)\b.*\b(faco|faz|fazer|crio|criar|anexo|anexar|vejo|ver|acho|encontro|coloco|colocar|mudo|mudar|atualizo|atualizar|registro|registrar|ponho|excluo|excluir|apago|apagar|marco|marcar|atribuo|atribuir|mando|mandar|encaminho|encaminhar)\b/);
+    const GEN = new Set(['card','cards','cartao','demanda','demandas','entrega','entregas','tarefa','tarefas','atividade','atividades','pendencia','planner','portal','onde','aonde','cade','esta','estao','fica','ficam','tao','foi','parou','anda','tem','existe','algum','alguma','sobre','referente','meu','minha','meus','minhas','qual','quais','esse','essa','aquele','aquela','acho','achar','encontrar','encontro','ver','vejo','saber','queria','quero','preciso','favor','por']);
+    const assunto = palavras(texto).filter(w=>!GEN.has(w)).join(' ');
+    if((pedeCard || ondeEsta) && !comoFaz && assunto){
+      const ach0 = achar(S.ent, assunto, [['titulo',3],['descricao',1],['ref_externa',2],[e=>bucketDe(e),1],[e=>P(e.pasta_id)?.nome,1]]);
+      /* se algum card tem todas as palavras, fica só com esses ("convênio cosems" não traz todo convênio) */
+      const tudo = ach0.filter(e=>{ const t = ' '+nrm([e.titulo,e.descricao,e.ref_externa].join(' '))+' '; return palavras(assunto).every(w=>t.includes(' '+w)); }), ach = tudo.length ? tudo : ach0;
+      if(ach.length){
+        const vivos = ach.filter(e=>e.status!=='concluida'), l = (vivos.length ? vivos : ach).slice(0,5);
+        const onde = (e)=>{ const un = U(e.unidade_id), dir = un && un.tipo==='coordenacao' ? U(un.pai_id) : null, pa = P(e.pasta_id);
+          return [dir&&dir.sigla, un&&un.sigla].filter(Boolean).map(esc).join(' › ') + (ligadaPlanner(e) ? ` · Planner, bucket ${esc(bucketDe(e))}` : ' · só no portal') + (pa ? ` · pasta ${esc(pa.nome)}` : ''); };
+        return `<p>${l.length===1 ? 'Achei este card:' : `Achei ${l.length} cards:`}</p><ul class="as-lista">${l.map(e=>{ const r = ultimoRegistro(e);
+          return itemEnt(e).replace(/<\/small><\/li>$/, `<br>Onde está: ${onde(e)}${r?`<br>Último registro (${esc(fmt(r.data))}, ${esc(r.autor||'')}): ${esc(String(r.texto||'').slice(0,140))}${String(r.texto||'').length>140?'…':''}`:''}</small></li>`); }).join('')}</ul>
+          <p class="note">Clique no nome para abrir o card.${!vivos.length?' Esse já está concluído.':ach.length>l.length?` Há mais ${ach.length-l.length} com essas palavras.`:''}</p>`;
+      }
+      if(pedeCard || tem(/^(cade|kd)\b/)) return `<p>Não achei card com <b>${esc(assunto)}</b> ${ehSuper()?'no portal':'entre os que você pode ver'}, ${esc(nome1)}.</p><p class="note">Tente outra palavra do título. Se o card é de outra coordenação e você não está nele, ele não aparece para você.</p>`;
+    }
+  }
   /* conversa: cumprimentos, agradecimentos e despedidas */
-  const nome1 = String(eu.nome||'').split(' ')[0], hora = new Date().getHours(), saud = hora<12 ? 'Bom dia' : hora<18 ? 'Boa tarde' : 'Boa noite';
+  const hora = new Date().getHours(), saud = hora<12 ? 'Bom dia' : hora<18 ? 'Boa tarde' : 'Boa noite';
   const sugs = ()=>`<ul class="as-lista">${(SUGESTOES_PERFIL[eu.papel]||SUGESTOES_PERFIL.equipe).slice(0,4).map(x=>`<li><button class="as-link" data-act="chat-sug" data-v="${esc(x)}">${esc(x)}</button></li>`).join('')}</ul>`;
   const soConversa = q.replace(/\b(oi+|ola|ole|opa|eai|e ai|bom dia|boa tarde|boa noite|tudo bem|tudo bom|tudo certo|como vai|como voce esta|como vc esta|assistente|portal|claude|ei|hey|hello|hi)\b/g,'').replace(/\s+/g,'').length===0;
   if(soConversa && q) return `<p>${saud}, ${esc(nome1)}! 😊 Tudo bem por aqui. Em que posso ajudar?</p><p>Algumas coisas que você pode me perguntar:</p>${sugs()}<p class="note">Ou pergunte do seu jeito, como "como faço para anexar um documento?".</p>`;
